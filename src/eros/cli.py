@@ -87,6 +87,18 @@ def build_parser() -> argparse.ArgumentParser:
         help='Keep ROI samples that hit the disparity search boundary.',
     )
     parser.add_argument(
+        '--matcher-scale',
+        type=float,
+        default=0.25,
+        help='Coarse matcher scale. Use 1.0 for full-resolution search.',
+    )
+    parser.add_argument(
+        '--refine-radius',
+        type=int,
+        default=24,
+        help='Full-resolution refinement radius around coarse disparity.',
+    )
+    parser.add_argument(
         '--format',
         choices=['jsonl', 'csv'],
         default='jsonl',
@@ -122,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
         roi_stride=args.roi_stride,
         min_sample_confidence=args.min_sample_confidence,
         reject_boundary_samples=not args.keep_boundary_samples,
+        matcher_scale=args.matcher_scale,
+        refine_radius=args.refine_radius,
     )
     controller = OffsetController(OffsetControlConfig())
 

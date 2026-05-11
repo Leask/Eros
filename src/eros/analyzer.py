@@ -24,6 +24,8 @@ class AnalyzerConfig:
     roi_stride: float = 0.50
     min_sample_confidence: float = 0.05
     reject_boundary_samples: bool = True
+    matcher_scale: float = 0.25
+    refine_radius: int = 24
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,10 @@ class RoiSample:
     score: float
     second_score: float
     texture: float
+    method: str
+    coarse_disparity_px: float
+    search_min_px: int
+    search_max_px: int
     roi: RoiBounds
     boundary_hit: bool
     accepted: bool
@@ -151,8 +157,10 @@ def collect_roi_samples(
             left_roi=left_roi,
             right_roi=right_roi,
             max_shift=config.max_shift,
+            coarse_scale=config.matcher_scale,
+            refine_radius=config.refine_radius,
         )
-        boundary_hit = abs(estimate.disparity_px) >= float(config.max_shift)
+        boundary_hit = estimate.boundary_hit
         accepted = (
             estimate.confidence >= config.min_sample_confidence
             and not (boundary_hit and config.reject_boundary_samples)
@@ -171,6 +179,10 @@ def collect_roi_samples(
                 score=estimate.score,
                 second_score=estimate.second_score,
                 texture=estimate.texture,
+                method=estimate.method,
+                coarse_disparity_px=estimate.coarse_disparity_px,
+                search_min_px=estimate.search_min_px,
+                search_max_px=estimate.search_max_px,
                 roi=bounds,
                 boundary_hit=boundary_hit,
                 accepted=accepted,

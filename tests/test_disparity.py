@@ -49,3 +49,19 @@ def test_flat_roi_has_zero_confidence() -> None:
 
     assert estimate.confidence == 0.0
 
+
+def test_coarse_to_fine_estimates_large_disparity() -> None:
+    left, right = make_shifted_pair(84, height=96, width=320)
+
+    estimate = estimate_local_disparity(
+        left,
+        right,
+        max_shift=128,
+        coarse_scale=0.25,
+        refine_radius=16,
+    )
+
+    assert estimate.disparity_px == 84
+    assert estimate.method == 'coarse-to-fine'
+    assert estimate.confidence > 0.5
+    assert estimate.search_min_px <= 84 <= estimate.search_max_px

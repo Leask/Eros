@@ -677,6 +677,14 @@ Phase 0.3 的最小交付物：
 - CLI 保留 `--keep-boundary-samples` 調試入口，用於觀察邊界命中是否是搜尋範圍不足造成的。
 - 本地真視頻分析報告輸出到 `reports/`，但生成的 HTML / JSONL / CSV 不納入 git。
 
+Phase 0.4 的最小交付物：
+
+- 將 local matcher 擴展為 coarse-to-fine / pyramid search。
+- 低分辨率先搜索大範圍 disparity，再回到原 ROI 做小窗口精修。
+- CLI 暴露 `--matcher-scale` 與 `--refine-radius`，保留 `--matcher-scale 1.0` 作為 full-res baseline。
+- ROI diagnostics 中顯示 matcher mode、coarse disparity 與 full-res refine window。
+- 用 `test_video/test_01.mp4` 產生 Phase 0.4 報告，和 Phase 0.3 比較邊界命中、confidence 與是否更新 offset。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。

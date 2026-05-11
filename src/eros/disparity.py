@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import cv2
 import numpy as np
 
 
@@ -16,6 +17,11 @@ class DisparityEstimate:
     score: float
     second_score: float
     texture: float
+    method: str = 'full'
+    coarse_disparity_px: float = 0.0
+    search_min_px: int = 0
+    search_max_px: int = 0
+    boundary_hit: bool = False
 
 
 def to_gray_float(image: np.ndarray) -> np.ndarray:
@@ -70,6 +76,8 @@ def estimate_local_disparity(
     left_roi: np.ndarray,
     right_roi: np.ndarray,
     max_shift: int = 64,
+    coarse_scale: float = 0.25,
+    refine_radius: int = 24,
 ) -> DisparityEstimate:
     """Estimate local horizontal disparity between left and right ROIs.
 
@@ -98,37 +106,210 @@ def estimate_local_disparity(
             texture=texture,
         )
 
-    scores: list[tuple[int, float]] = []
-    for disparity in range(-search, search + 1):
-        left_crop, right_crop = _overlap_for_disparity(left, right, disparity)
-        if left_crop.shape[1] < 4:
-            continue
-        scores.append((disparity, _ncc(left_crop, right_crop)))
+    if should_use_coarse_to_fine(search, width, coarse_scale, refine_radius):
+        return estimate_coarse_to_fine(
+            left=left,
+            right=right,
+            search=search,
+            texture=texture,
+            coarse_scale=coarse_scale,
+            refine_radius=refine_radius,
+        )
 
-    if not scores:
+    return estimate_full_search(
+        left=left,
+        right=right,
+        search_min=-search,
+        search_max=search,
+        texture=texture,
+        method='full',
+        coarse_disparity_px=0.0,
+    )
+
+
+def should_use_coarse_to_fine(
+    search: int,
+    width: int,
+    coarse_scale: float,
+    refine_radius: int,
+) -> bool:
+    """Return whether a pyramid search is useful for this ROI."""
+
+    if coarse_scale <= 0.0 or coarse_scale >= 1.0:
+        return False
+    if refine_radius <= 0:
+        return False
+    if search <= refine_radius:
+        return False
+    return int(round(width * coarse_scale)) >= 8
+
+
+def estimate_coarse_to_fine(
+    left: np.ndarray,
+    right: np.ndarray,
+    search: int,
+    texture: float,
+    coarse_scale: float,
+    refine_radius: int,
+) -> DisparityEstimate:
+    """Estimate disparity with a low-res search and full-res refinement."""
+
+    height, width = left.shape[:2]
+    coarse_width = max(8, int(round(width * coarse_scale)))
+    coarse_height = max(4, int(round(height * coarse_scale)))
+    actual_scale = coarse_width / float(width)
+    coarse_left = cv2.resize(
+        left,
+        (coarse_width, coarse_height),
+        interpolation=cv2.INTER_AREA,
+    )
+    coarse_right = cv2.resize(
+        right,
+        (coarse_width, coarse_height),
+        interpolation=cv2.INTER_AREA,
+    )
+    coarse_search = min(
+        max(1, int(round(search * actual_scale))),
+        coarse_width - 4,
+    )
+    coarse = search_best_disparity(
+        left=coarse_left,
+        right=coarse_right,
+        search_min=-coarse_search,
+        search_max=coarse_search,
+    )
+    if coarse is None:
         return DisparityEstimate(
             disparity_px=0.0,
             confidence=0.0,
             score=-1.0,
             second_score=-1.0,
             texture=texture,
+            method='coarse-to-fine',
         )
 
-    ordered = sorted(scores, key=lambda item: item[1], reverse=True)
-    best_disparity, best_score = ordered[0]
-    second_score = _best_competing_score(ordered, best_disparity)
+    coarse_disparity = coarse.best_disparity / actual_scale
+    center = int(round(coarse_disparity))
+    refine_min = max(-search, center - int(refine_radius))
+    refine_max = min(search, center + int(refine_radius))
 
-    score_confidence = np.clip((best_score + 1.0) * 0.5, 0.0, 1.0)
-    uniqueness = np.clip((best_score - second_score) / 0.05, 0.0, 1.0)
+    estimate = estimate_full_search(
+        left=left,
+        right=right,
+        search_min=refine_min,
+        search_max=refine_max,
+        texture=texture,
+        method='coarse-to-fine',
+        coarse_disparity_px=coarse_disparity,
+    )
+    coarse_boundary = abs(coarse.best_disparity) >= coarse_search
+    return DisparityEstimate(
+        disparity_px=estimate.disparity_px,
+        confidence=estimate.confidence,
+        score=estimate.score,
+        second_score=estimate.second_score,
+        texture=estimate.texture,
+        method=estimate.method,
+        coarse_disparity_px=coarse_disparity,
+        search_min_px=estimate.search_min_px,
+        search_max_px=estimate.search_max_px,
+        boundary_hit=estimate.boundary_hit or coarse_boundary,
+    )
+
+
+def estimate_full_search(
+    left: np.ndarray,
+    right: np.ndarray,
+    search_min: int,
+    search_max: int,
+    texture: float,
+    method: str,
+    coarse_disparity_px: float,
+) -> DisparityEstimate:
+    """Estimate disparity in an explicit full-resolution search window."""
+
+    result = search_best_disparity(
+        left=left,
+        right=right,
+        search_min=search_min,
+        search_max=search_max,
+    )
+    if result is None:
+        return DisparityEstimate(
+            disparity_px=0.0,
+            confidence=0.0,
+            score=-1.0,
+            second_score=-1.0,
+            texture=texture,
+            method=method,
+            coarse_disparity_px=coarse_disparity_px,
+            search_min_px=search_min,
+            search_max_px=search_max,
+            boundary_hit=True,
+        )
+
+    score_confidence = np.clip((result.best_score + 1.0) * 0.5, 0.0, 1.0)
+    uniqueness = np.clip(
+        (result.best_score - result.second_score) / 0.05,
+        0.0,
+        1.0,
+    )
     texture_confidence = np.clip(texture / 16.0, 0.0, 1.0)
     confidence = float(score_confidence * uniqueness * texture_confidence)
 
     return DisparityEstimate(
-        disparity_px=float(best_disparity),
+        disparity_px=float(result.best_disparity),
         confidence=confidence,
-        score=float(best_score),
-        second_score=float(second_score),
+        score=float(result.best_score),
+        second_score=float(result.second_score),
         texture=texture,
+        method=method,
+        coarse_disparity_px=coarse_disparity_px,
+        search_min_px=search_min,
+        search_max_px=search_max,
+        boundary_hit=(
+            result.best_disparity == search_min
+            or result.best_disparity == search_max
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """Best and competing scores for a disparity search window."""
+
+    best_disparity: int
+    best_score: float
+    second_score: float
+
+
+def search_best_disparity(
+    left: np.ndarray,
+    right: np.ndarray,
+    search_min: int,
+    search_max: int,
+) -> SearchResult | None:
+    """Find the best normalized-correlation disparity in a search window."""
+
+    scores: list[tuple[int, float]] = []
+    for disparity in range(search_min, search_max + 1):
+        if abs(disparity) >= left.shape[1]:
+            continue
+        left_crop, right_crop = _overlap_for_disparity(left, right, disparity)
+        if left_crop.shape[1] < 4:
+            continue
+        scores.append((disparity, _ncc(left_crop, right_crop)))
+
+    if not scores:
+        return None
+
+    ordered = sorted(scores, key=lambda item: item[1], reverse=True)
+    best_disparity, best_score = ordered[0]
+    second_score = _best_competing_score(ordered, best_disparity)
+    return SearchResult(
+        best_disparity=best_disparity,
+        best_score=float(best_score),
+        second_score=float(second_score),
     )
 
 

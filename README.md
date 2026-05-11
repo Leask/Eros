@@ -42,6 +42,9 @@ Useful options:
 - `--roi-stride`: spacing between sample centers, in ROI-size units.
 - Boundary-hit ROI samples are rejected by default. Use
   `--keep-boundary-samples` only for debugging.
+- `--matcher-scale`: coarse matcher scale for pyramid search. Use `1.0` to
+  force the original full-resolution search.
+- `--refine-radius`: full-resolution search radius around the coarse match.
 - `--format`: `jsonl` or `csv`.
 
 Output fields include:
@@ -66,6 +69,8 @@ PYTHONPATH=src python3 -m eros.visualize \
 JSONL reports include ROI diagnostics grids for the first sampled frames. Each
 cell shows local disparity, confidence, and combined weight. Red borders mark
 samples that hit the search boundary and were rejected.
+Cells also show matcher mode and the full-resolution refinement window, which
+helps distinguish range failures from low-confidence matches.
 
 End-to-end synthetic check:
 

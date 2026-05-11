@@ -287,6 +287,10 @@ def render_roi_cell(sample: Record) -> str:
     confidence = float(sample.get('confidence', 0.0))
     weight = float(sample.get('combined_weight', 0.0))
     disparity = float(sample.get('disparity_px', 0.0))
+    coarse_disparity = float(sample.get('coarse_disparity_px', 0.0))
+    method = str(sample.get('method', ''))
+    search_min = int(sample.get('search_min_px', 0))
+    search_max = int(sample.get('search_max_px', 0))
     accepted = bool(sample.get('accepted', False))
     boundary = bool(sample.get('boundary_hit', False))
     red = int(255 - confidence * 95)
@@ -302,8 +306,10 @@ def render_roi_cell(sample: Record) -> str:
         f'<div class="{html.escape(" ".join(classes))}" '
         f'style="background: rgb({red}, {green}, {blue});">'
         f'd={disparity:.0f}<br>'
+        f'cd={coarse_disparity:.0f}<br>'
         f'c={confidence:.2f}<br>'
-        f'w={weight:.2f}'
+        f'w={weight:.2f}<br>'
+        f'{html.escape(method[:6])} {search_min}:{search_max}'
         '</div>'
     )
 
