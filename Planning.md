@@ -721,6 +721,14 @@ Phase 0.6 的目標：
 - 限制輸出片段長度與解析度，優先做 10-20 秒低分辨率預覽。
 - 用 preview 判斷 offset 曲線是否符合主觀視覺改善，再決定是否進入播放器渲染管線。
 
+Phase 0.6 的最小交付物：
+
+- 一個 `eros.preview` 命令行工具。
+- 支持讀取 analyzer JSONL，按時間插值 `smoothed_offset_px`。
+- 支持 SBS / TB，輸出低分辨率 MP4。
+- 預覽畫面上方為原始 stereo packing，下方為套用 offset 後的 stereo packing。
+- 第一版只平移右眼畫面並用黑邊填充，不做 crop / floating window / warp。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。

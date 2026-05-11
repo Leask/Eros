@@ -10,6 +10,7 @@ dependencies = [
 
 [project.scripts]
 eros-analyze = 'eros.cli:main'
+eros-preview = 'eros.preview:main'
 eros-synthetic = 'eros.synthetic:main'
 eros-visualize = 'eros.visualize:main'
 

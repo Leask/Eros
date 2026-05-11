@@ -90,6 +90,22 @@ PYTHONPATH=src python3 -m eros.visualize \
     reports/eros-report.html
 ```
 
+Render a low-resolution original/adjusted preview video:
+
+```bash
+PYTHONPATH=src python3 -m eros.preview \
+    /tmp/eros-sample.mp4 \
+    reports/eros-analysis.jsonl \
+    reports/eros-preview.mp4 \
+    --layout sbs \
+    --duration 10 \
+    --eye-width 640
+```
+
+The preview stacks original stereo packing above adjusted stereo packing. The
+adjusted view applies `smoothed_offset_px` to the right eye after scaling it to
+the preview resolution.
+
 Generated report files under `reports/` are ignored by git. Keep reproducible
 code, commands, and test expectations in the repository; keep local media
 analysis artifacts local.
