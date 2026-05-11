@@ -64,6 +64,24 @@ def build_parser() -> argparse.ArgumentParser:
         help='Maximum horizontal disparity search in pixels.',
     )
     parser.add_argument(
+        '--roi-grid',
+        type=int,
+        default=3,
+        help='Odd-sized ROI sample grid around viewport center.',
+    )
+    parser.add_argument(
+        '--roi-stride',
+        type=float,
+        default=0.50,
+        help='Spacing between ROI sample centers, in ROI-size units.',
+    )
+    parser.add_argument(
+        '--min-sample-confidence',
+        type=float,
+        default=0.05,
+        help='Minimum confidence for a local ROI sample to be aggregated.',
+    )
+    parser.add_argument(
         '--format',
         choices=['jsonl', 'csv'],
         default='jsonl',
@@ -95,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
             height=args.roi_height,
         ),
         max_shift=args.max_shift,
+        roi_grid=args.roi_grid,
+        roi_stride=args.roi_stride,
+        min_sample_confidence=args.min_sample_confidence,
     )
     controller = OffsetController(OffsetControlConfig())
 
@@ -176,13 +197,19 @@ def write_results(
         'score',
         'second_score',
         'texture',
+        'sample_count',
+        'accepted_samples',
         'updated',
         'roi_x0',
         'roi_y0',
         'roi_x1',
         'roi_y1',
     ]
-    writer = csv.DictWriter(handle, fieldnames=fieldnames)
+    writer = csv.DictWriter(
+        handle,
+        fieldnames=fieldnames,
+        extrasaction='ignore',
+    )
     writer.writeheader()
     for record in record_list:
         roi = record.pop('roi')
@@ -218,4 +245,3 @@ def _open_output(path: Path | None) -> _NullContext | TextIO:
 
 if __name__ == '__main__':
     raise SystemExit(main())
-

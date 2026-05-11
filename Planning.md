@@ -662,6 +662,13 @@ Phase 0.1 的最小交付物：
 - 曲線至少包含 measured disparity、target offset、smoothed offset、confidence。
 - 用合成視頻做端到端檢查，證明變化的 disparity 能產生方向正確且平滑的 offset 曲線。
 
+Phase 0.2 的最小交付物：
+
+- 將單一中心 ROI 擴展為視野中心附近的多 ROI sample grid。
+- 使用 Gaussian center weighting，使視野中心仍然是主信號。
+- 使用 confidence-weighted median 聚合 disparity，避免單一窗口失效或被局部 artifact 拉偏。
+- 在輸出中提供 `sample_count`、`accepted_samples` 與每個 ROI sample 的 confidence / weight diagnostics。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。

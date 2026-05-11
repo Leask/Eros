@@ -38,6 +38,8 @@ Useful options:
 - `--center-x` and `--center-y`: simulated viewport center in normalized UV.
 - `--roi-width` and `--roi-height`: local analysis window size.
 - `--max-shift`: maximum horizontal disparity search range in pixels.
+- `--roi-grid`: odd-sized local sample grid around the viewport center.
+- `--roi-stride`: spacing between sample centers, in ROI-size units.
 - `--format`: `jsonl` or `csv`.
 
 Output fields include:
@@ -46,6 +48,8 @@ Output fields include:
 - `target_offset_px`: suggested correction, currently `-disparity_px`.
 - `smoothed_offset_px`: filtered control value for a renderer.
 - `confidence`: confidence in the local stereo match.
+- `sample_count`: number of ROI samples considered.
+- `accepted_samples`: number of ROI samples accepted into aggregation.
 
 Render the analyzer output as a standalone HTML report:
 
