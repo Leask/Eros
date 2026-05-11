@@ -93,6 +93,12 @@ def build_parser() -> argparse.ArgumentParser:
         help='Coarse matcher scale. Use 1.0 for full-resolution search.',
     )
     parser.add_argument(
+        '--matcher',
+        choices=['ncc', 'gradient-ncc'],
+        default='ncc',
+        help='Local ROI matching feature.',
+    )
+    parser.add_argument(
         '--refine-radius',
         type=int,
         default=24,
@@ -136,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         reject_boundary_samples=not args.keep_boundary_samples,
         matcher_scale=args.matcher_scale,
         refine_radius=args.refine_radius,
+        matcher=args.matcher,
     )
     controller = OffsetController(OffsetControlConfig())
 
@@ -216,10 +223,13 @@ def write_results(
         'confidence',
         'score',
         'second_score',
+        'peak_margin',
         'texture',
         'sample_count',
         'accepted_samples',
         'boundary_samples',
+        'accepted_weight_ratio',
+        'boundary_ratio',
         'updated',
         'roi_x0',
         'roi_y0',

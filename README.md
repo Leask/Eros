@@ -45,6 +45,9 @@ Useful options:
 - `--matcher-scale`: coarse matcher scale for pyramid search. Use `1.0` to
   force the original full-resolution search.
 - `--refine-radius`: full-resolution search radius around the coarse match.
+- `--matcher`: matching feature. `ncc` is the intensity baseline;
+  `gradient-ncc` uses Sobel gradients and is currently better on the local
+  8K test video.
 - `--format`: `jsonl` or `csv`.
 
 Output fields include:
@@ -53,9 +56,12 @@ Output fields include:
 - `target_offset_px`: suggested correction, currently `-disparity_px`.
 - `smoothed_offset_px`: filtered control value for a renderer.
 - `confidence`: confidence in the local stereo match.
+- `peak_margin`: gap between the best match and the nearest competing peak.
 - `sample_count`: number of ROI samples considered.
 - `accepted_samples`: number of ROI samples accepted into aggregation.
 - `boundary_samples`: number of ROI samples that hit the disparity search edge.
+- `accepted_weight_ratio`: center-weighted share of accepted samples.
+- `boundary_ratio`: share of samples that hit the search boundary.
 
 Render the analyzer output as a standalone HTML report:
 

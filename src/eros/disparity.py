@@ -16,8 +16,10 @@ class DisparityEstimate:
     confidence: float
     score: float
     second_score: float
+    peak_margin: float
     texture: float
     method: str = 'full'
+    matcher: str = 'ncc'
     coarse_disparity_px: float = 0.0
     search_min_px: int = 0
     search_max_px: int = 0
@@ -78,6 +80,7 @@ def estimate_local_disparity(
     max_shift: int = 64,
     coarse_scale: float = 0.25,
     refine_radius: int = 24,
+    matcher: str = 'ncc',
 ) -> DisparityEstimate:
     """Estimate local horizontal disparity between left and right ROIs.
 
@@ -95,36 +98,73 @@ def estimate_local_disparity(
     if height < 4 or width < 8:
         raise ValueError('ROI is too small for disparity estimation')
 
+    left_match, right_match, texture = prepare_match_images(
+        left,
+        right,
+        matcher,
+    )
     search = min(max(0, int(max_shift)), width - 4)
-    texture = float((left.std() + right.std()) * 0.5)
     if texture <= 1e-6:
         return DisparityEstimate(
             disparity_px=0.0,
             confidence=0.0,
             score=-1.0,
             second_score=-1.0,
+            peak_margin=0.0,
             texture=texture,
+            matcher=matcher,
         )
 
     if should_use_coarse_to_fine(search, width, coarse_scale, refine_radius):
         return estimate_coarse_to_fine(
-            left=left,
-            right=right,
+            left=left_match,
+            right=right_match,
             search=search,
             texture=texture,
             coarse_scale=coarse_scale,
             refine_radius=refine_radius,
+            matcher=matcher,
         )
 
     return estimate_full_search(
-        left=left,
-        right=right,
+        left=left_match,
+        right=right_match,
         search_min=-search,
         search_max=search,
         texture=texture,
         method='full',
+        matcher=matcher,
         coarse_disparity_px=0.0,
     )
+
+
+def prepare_match_images(
+    left: np.ndarray,
+    right: np.ndarray,
+    matcher: str,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Prepare matcher-specific images and texture estimate."""
+
+    normalized = matcher.strip().lower()
+    if normalized == 'ncc':
+        texture = float((left.std() + right.std()) * 0.5)
+        return left, right, texture
+
+    if normalized in {'gradient', 'gradient-ncc'}:
+        left_gradient = gradient_magnitude(left)
+        right_gradient = gradient_magnitude(right)
+        texture = float((left_gradient.std() + right_gradient.std()) * 0.5)
+        return left_gradient, right_gradient, texture
+
+    raise ValueError(f'Unsupported matcher: {matcher!r}')
+
+
+def gradient_magnitude(image: np.ndarray) -> np.ndarray:
+    """Return Sobel gradient magnitude for matching."""
+
+    grad_x = cv2.Sobel(image, cv2.CV_32F, 1, 0, ksize=3)
+    grad_y = cv2.Sobel(image, cv2.CV_32F, 0, 1, ksize=3)
+    return cv2.magnitude(grad_x, grad_y)
 
 
 def should_use_coarse_to_fine(
@@ -151,6 +191,7 @@ def estimate_coarse_to_fine(
     texture: float,
     coarse_scale: float,
     refine_radius: int,
+    matcher: str,
 ) -> DisparityEstimate:
     """Estimate disparity with a low-res search and full-res refinement."""
 
@@ -184,8 +225,10 @@ def estimate_coarse_to_fine(
             confidence=0.0,
             score=-1.0,
             second_score=-1.0,
+            peak_margin=0.0,
             texture=texture,
             method='coarse-to-fine',
+            matcher=matcher,
         )
 
     coarse_disparity = coarse.best_disparity / actual_scale
@@ -200,6 +243,7 @@ def estimate_coarse_to_fine(
         search_max=refine_max,
         texture=texture,
         method='coarse-to-fine',
+        matcher=matcher,
         coarse_disparity_px=coarse_disparity,
     )
     coarse_boundary = abs(coarse.best_disparity) >= coarse_search
@@ -208,8 +252,10 @@ def estimate_coarse_to_fine(
         confidence=estimate.confidence,
         score=estimate.score,
         second_score=estimate.second_score,
+        peak_margin=estimate.peak_margin,
         texture=estimate.texture,
         method=estimate.method,
+        matcher=estimate.matcher,
         coarse_disparity_px=coarse_disparity,
         search_min_px=estimate.search_min_px,
         search_max_px=estimate.search_max_px,
@@ -224,6 +270,7 @@ def estimate_full_search(
     search_max: int,
     texture: float,
     method: str,
+    matcher: str,
     coarse_disparity_px: float,
 ) -> DisparityEstimate:
     """Estimate disparity in an explicit full-resolution search window."""
@@ -240,8 +287,10 @@ def estimate_full_search(
             confidence=0.0,
             score=-1.0,
             second_score=-1.0,
+            peak_margin=0.0,
             texture=texture,
             method=method,
+            matcher=matcher,
             coarse_disparity_px=coarse_disparity_px,
             search_min_px=search_min,
             search_max_px=search_max,
@@ -249,11 +298,8 @@ def estimate_full_search(
         )
 
     score_confidence = np.clip((result.best_score + 1.0) * 0.5, 0.0, 1.0)
-    uniqueness = np.clip(
-        (result.best_score - result.second_score) / 0.05,
-        0.0,
-        1.0,
-    )
+    peak_margin = result.best_score - result.second_score
+    uniqueness = np.clip(peak_margin / 0.05, 0.0, 1.0)
     texture_confidence = np.clip(texture / 16.0, 0.0, 1.0)
     confidence = float(score_confidence * uniqueness * texture_confidence)
 
@@ -262,8 +308,10 @@ def estimate_full_search(
         confidence=confidence,
         score=float(result.best_score),
         second_score=float(result.second_score),
+        peak_margin=float(peak_margin),
         texture=texture,
         method=method,
+        matcher=matcher,
         coarse_disparity_px=coarse_disparity_px,
         search_min_px=search_min,
         search_max_px=search_max,

@@ -26,6 +26,7 @@ class AnalyzerConfig:
     reject_boundary_samples: bool = True
     matcher_scale: float = 0.25
     refine_radius: int = 24
+    matcher: str = 'ncc'
 
 
 @dataclass(frozen=True)
@@ -40,8 +41,10 @@ class RoiSample:
     combined_weight: float
     score: float
     second_score: float
+    peak_margin: float
     texture: float
     method: str
+    matcher: str
     coarse_disparity_px: float
     search_min_px: int
     search_max_px: int
@@ -63,11 +66,14 @@ class FrameAnalysis:
     confidence: float
     score: float
     second_score: float
+    peak_margin: float
     texture: float
     roi: RoiBounds
     sample_count: int
     accepted_samples: int
     boundary_samples: int
+    accepted_weight_ratio: float
+    boundary_ratio: float
     samples: list[RoiSample]
     updated: bool
 
@@ -119,11 +125,14 @@ def analyze_frame(
         confidence=focus.confidence,
         score=focus.score,
         second_score=focus.second_score,
+        peak_margin=focus.peak_margin,
         texture=focus.texture,
         roi=center_sample.roi,
         sample_count=len(samples),
         accepted_samples=focus.accepted_samples,
         boundary_samples=focus.boundary_samples,
+        accepted_weight_ratio=focus.accepted_weight_ratio,
+        boundary_ratio=focus.boundary_ratio,
         samples=samples,
         updated=state.updated,
     )
@@ -137,9 +146,12 @@ class FocusEstimate:
     confidence: float
     score: float
     second_score: float
+    peak_margin: float
     texture: float
     accepted_samples: int
     boundary_samples: int
+    accepted_weight_ratio: float
+    boundary_ratio: float
 
 
 def collect_roi_samples(
@@ -159,6 +171,7 @@ def collect_roi_samples(
             max_shift=config.max_shift,
             coarse_scale=config.matcher_scale,
             refine_radius=config.refine_radius,
+            matcher=config.matcher,
         )
         boundary_hit = estimate.boundary_hit
         accepted = (
@@ -178,8 +191,10 @@ def collect_roi_samples(
                 combined_weight=combined_weight,
                 score=estimate.score,
                 second_score=estimate.second_score,
+                peak_margin=estimate.peak_margin,
                 texture=estimate.texture,
                 method=estimate.method,
+                matcher=estimate.matcher,
                 coarse_disparity_px=estimate.coarse_disparity_px,
                 search_min_px=estimate.search_min_px,
                 search_max_px=estimate.search_max_px,
@@ -249,6 +264,8 @@ def aggregate_samples(
         and sample.combined_weight > 0.0
     ]
     boundary_samples = sum(1 for sample in samples if sample.boundary_hit)
+    total_center_weight = sum(sample.center_weight for sample in samples)
+    boundary_ratio = boundary_samples / max(1, len(samples))
     if not accepted:
         best = max(samples, key=lambda sample: sample.combined_weight)
         return FocusEstimate(
@@ -256,9 +273,12 @@ def aggregate_samples(
             confidence=0.0,
             score=best.score,
             second_score=best.second_score,
+            peak_margin=best.peak_margin,
             texture=best.texture,
             accepted_samples=0,
             boundary_samples=boundary_samples,
+            accepted_weight_ratio=0.0,
+            boundary_ratio=boundary_ratio,
         )
 
     weights = [sample.combined_weight for sample in accepted]
@@ -267,8 +287,12 @@ def aggregate_samples(
         weights=weights,
     )
     total_weight = sum(weights)
-    total_center_weight = sum(sample.center_weight for sample in samples)
     confidence = min(1.0, total_weight / max(1e-6, total_center_weight))
+    accepted_center_weight = sum(sample.center_weight for sample in accepted)
+    accepted_weight_ratio = min(
+        1.0,
+        accepted_center_weight / max(1e-6, total_center_weight),
+    )
 
     return FocusEstimate(
         disparity_px=disparity,
@@ -281,12 +305,18 @@ def aggregate_samples(
             [sample.second_score for sample in accepted],
             weights,
         ),
+        peak_margin=weighted_average(
+            [sample.peak_margin for sample in accepted],
+            weights,
+        ),
         texture=weighted_average(
             [sample.texture for sample in accepted],
             weights,
         ),
         accepted_samples=len(accepted),
         boundary_samples=boundary_samples,
+        accepted_weight_ratio=accepted_weight_ratio,
+        boundary_ratio=boundary_ratio,
     )
 
 

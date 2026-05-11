@@ -16,11 +16,14 @@ def sample_records() -> list[dict[str, object]]:
             'confidence': 0.9,
             'score': 0.95,
             'second_score': 0.2,
+            'peak_margin': 0.75,
             'texture': 40.0,
             'roi': {'x0': 1, 'y0': 2, 'x1': 3, 'y1': 4},
             'sample_count': 1,
             'accepted_samples': 1,
             'boundary_samples': 0,
+            'accepted_weight_ratio': 1.0,
+            'boundary_ratio': 0.0,
             'samples': [
                 {
                     'center_x': 0.5,
@@ -28,6 +31,12 @@ def sample_records() -> list[dict[str, object]]:
                     'disparity_px': 8.0,
                     'confidence': 0.9,
                     'combined_weight': 0.9,
+                    'matcher': 'ncc',
+                    'method': 'full',
+                    'peak_margin': 0.75,
+                    'coarse_disparity_px': 0.0,
+                    'search_min_px': -16,
+                    'search_max_px': 16,
                     'accepted': True,
                     'boundary_hit': False,
                 }
@@ -44,11 +53,14 @@ def sample_records() -> list[dict[str, object]]:
             'confidence': 0.8,
             'score': 0.92,
             'second_score': 0.3,
+            'peak_margin': 0.62,
             'texture': 41.0,
             'roi': {'x0': 1, 'y0': 2, 'x1': 3, 'y1': 4},
             'sample_count': 1,
             'accepted_samples': 0,
             'boundary_samples': 1,
+            'accepted_weight_ratio': 0.0,
+            'boundary_ratio': 1.0,
             'samples': [
                 {
                     'center_x': 0.5,
@@ -56,6 +68,12 @@ def sample_records() -> list[dict[str, object]]:
                     'disparity_px': 10.0,
                     'confidence': 0.8,
                     'combined_weight': 0.0,
+                    'matcher': 'gradient-ncc',
+                    'method': 'coarse-to-fine',
+                    'peak_margin': 0.62,
+                    'coarse_disparity_px': 10.0,
+                    'search_min_px': -16,
+                    'search_max_px': 16,
                     'accepted': False,
                     'boundary_hit': True,
                 }
@@ -100,5 +118,7 @@ def test_render_html_contains_expected_sections() -> None:
     assert 'Measured disparity px' in rendered
     assert 'Smoothed offset px' in rendered
     assert 'Confidence' in rendered
+    assert 'Peak margin' in rendered
     assert 'ROI Diagnostics' in rendered
     assert 'accepted=0/1 boundary=1' in rendered
+    assert 'gradient' in rendered

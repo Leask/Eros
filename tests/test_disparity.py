@@ -65,3 +65,18 @@ def test_coarse_to_fine_estimates_large_disparity() -> None:
     assert estimate.method == 'coarse-to-fine'
     assert estimate.confidence > 0.5
     assert estimate.search_min_px <= 84 <= estimate.search_max_px
+
+
+def test_gradient_ncc_estimates_disparity() -> None:
+    left, right = make_shifted_pair(11, height=72, width=160)
+
+    estimate = estimate_local_disparity(
+        left,
+        right,
+        max_shift=24,
+        matcher='gradient-ncc',
+    )
+
+    assert estimate.disparity_px == 11
+    assert estimate.matcher == 'gradient-ncc'
+    assert estimate.peak_margin > 0.0

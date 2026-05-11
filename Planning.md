@@ -703,6 +703,24 @@ Phase 0.5 的成功標準：
 - 成功標準是能更可靠地區分可信匹配與錯配，並讓報告清楚說明為什麼某一幀不更新。
 - 如果某個 matcher 能在真視頻上提升 accepted confidence 且降低明顯跳變，再進入 preview renderer。
 
+Phase 0.5 實測結論：
+
+在 `test_video/test_01.mp4` 的 20 個抽樣點上，`gradient-ncc` 明顯優於 intensity `ncc`：
+
+- `ncc`：avg confidence 0.0364，updated 0 / 20，boundary frames 9 / 20。
+- `gradient-ncc`：avg confidence 0.3909，updated 15 / 20，boundary frames 5 / 20。
+- `gradient-ncc` 的 smoothed offset range 為 -46.77px 到 0px，控制器沒有對第一個中等信心大 disparity 直接 snap，符合保守控制策略。
+
+Phase 0.6 的目標：
+
+下一階段可以進入 preview renderer。先不要做 visionOS 播放器，而是在桌面生成短片段對照輸出：
+
+- 讀取原始 SBS / TB 視頻與分析 JSONL。
+- 將 `smoothed_offset_px` 按時間插值到視頻幀。
+- 輸出一段 preview 視頻：左側是原始 SBS，右側是套用 offset / crop 後的 SBS 或 anaglyph / difference preview。
+- 限制輸出片段長度與解析度，優先做 10-20 秒低分辨率預覽。
+- 用 preview 判斷 offset 曲線是否符合主觀視覺改善，再決定是否進入播放器渲染管線。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。

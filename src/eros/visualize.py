@@ -107,6 +107,28 @@ def render_html(
             y_min=0.0,
             y_max=1.0,
         ),
+        render_chart(
+            record_list,
+            'peak_margin',
+            'Peak margin',
+            '#ea580c',
+        ),
+        render_chart(
+            record_list,
+            'accepted_weight_ratio',
+            'Accepted weight ratio',
+            '#0891b2',
+            y_min=0.0,
+            y_max=1.0,
+        ),
+        render_chart(
+            record_list,
+            'boundary_ratio',
+            'Boundary ratio',
+            '#be123c',
+            y_min=0.0,
+            y_max=1.0,
+        ),
     ]
     summary = render_summary(record_list)
     diagnostics = render_roi_diagnostics(record_list, max_diagnostics)
@@ -200,6 +222,9 @@ def render_summary(records: list[Record]) -> str:
 
     duration = float(records[-1].get('time_s', 0.0))
     avg_confidence = average(records, 'confidence')
+    avg_peak_margin = average(records, 'peak_margin')
+    avg_accepted_weight = average(records, 'accepted_weight_ratio')
+    avg_boundary_ratio = average(records, 'boundary_ratio')
     offset_min, offset_max = min_max(records, 'smoothed_offset_px')
     disparity_min, disparity_max = min_max(records, 'disparity_px')
 
@@ -207,6 +232,9 @@ def render_summary(records: list[Record]) -> str:
         ('Samples', str(count)),
         ('Duration', f'{duration:.2f}s'),
         ('Avg confidence', f'{avg_confidence:.3f}'),
+        ('Avg peak margin', f'{avg_peak_margin:.3f}'),
+        ('Accepted weight', f'{avg_accepted_weight:.3f}'),
+        ('Boundary ratio', f'{avg_boundary_ratio:.3f}'),
         ('Disparity range', f'{disparity_min:.2f} .. {disparity_max:.2f}'),
         ('Offset range', f'{offset_min:.2f} .. {offset_max:.2f}'),
     ]
@@ -288,6 +316,7 @@ def render_roi_cell(sample: Record) -> str:
     weight = float(sample.get('combined_weight', 0.0))
     disparity = float(sample.get('disparity_px', 0.0))
     coarse_disparity = float(sample.get('coarse_disparity_px', 0.0))
+    matcher = str(sample.get('matcher', ''))
     method = str(sample.get('method', ''))
     search_min = int(sample.get('search_min_px', 0))
     search_max = int(sample.get('search_max_px', 0))
@@ -309,6 +338,7 @@ def render_roi_cell(sample: Record) -> str:
         f'cd={coarse_disparity:.0f}<br>'
         f'c={confidence:.2f}<br>'
         f'w={weight:.2f}<br>'
+        f'{html.escape(matcher[:8])}<br>'
         f'{html.escape(method[:6])} {search_min}:{search_max}'
         '</div>'
     )
