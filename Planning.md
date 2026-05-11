@@ -685,6 +685,24 @@ Phase 0.4 的最小交付物：
 - ROI diagnostics 中顯示 matcher mode、coarse disparity 與 full-res refine window。
 - 用 `test_video/test_01.mp4` 產生 Phase 0.4 報告，和 Phase 0.3 比較邊界命中、confidence 與是否更新 offset。
 
+Phase 0.5 的目標：
+
+Phase 0.4 的真視頻結果顯示，coarse-to-fine 降低了部分邊界命中，但沒有明顯提升 confidence。這說明主要瓶頸不是搜索範圍，而是當前 NCC 特徵在真實 8K VR / SBS 局部內容上不夠穩。下一階段應聚焦 matcher quality，而不是播放器 UI。
+
+最小交付物：
+
+- 將 matcher 做成可插拔模式，至少保留 `ncc` 作為 baseline。
+- 增加 gradient NCC matcher，用邊緣 / 梯度特徵降低亮度與曝光差異影響。
+- 評估 phase correlation 或 Census transform matcher，作為抗亮度差、抗低頻紋理的候選。
+- 在 JSONL 與 HTML diagnostics 中輸出 matcher kind、peak margin、accepted weight ratio、boundary ratio。
+- 對同一段 `test_video/test_01.mp4` 生成 matcher 對照報告，直接比較 confidence、boundary frames、更新次數與 disparity 穩定性。
+
+Phase 0.5 的成功標準：
+
+- 不以「強行更新 offset」作為成功標準。
+- 成功標準是能更可靠地區分可信匹配與錯配，並讓報告清楚說明為什麼某一幀不更新。
+- 如果某個 matcher 能在真視頻上提升 accepted confidence 且降低明顯跳變，再進入 preview renderer。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。
