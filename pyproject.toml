@@ -1,0 +1,21 @@
+[project]
+name = 'eros'
+version = '0.1.0'
+description = 'Realtime stereo autofocus prototype for stereoscopic video.'
+requires-python = '>=3.11'
+dependencies = [
+    'numpy>=1.26',
+    'opencv-python>=4.8',
+]
+
+[project.scripts]
+eros-analyze = 'eros.cli:main'
+eros-synthetic = 'eros.synthetic:main'
+eros-visualize = 'eros.visualize:main'
+
+[tool.pytest.ini_options]
+pythonpath = ['src']
+testpaths = ['tests']
+
+[tool.ruff]
+line-length = 80

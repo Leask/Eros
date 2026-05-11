@@ -1,0 +1,66 @@
+# Eros
+
+Eros is an early prototype for realtime stereo autofocus in stereoscopic
+video. The first MVP is a desktop command-line analyzer that samples the
+current viewport center, estimates local left/right disparity, and emits an
+offset control curve.
+
+## Phase 0 CLI
+
+Generate a synthetic SBS sample with known, changing disparity:
+
+```bash
+PYTHONPATH=src python3 -m eros.synthetic /tmp/eros-sample.mp4 \
+    --layout sbs \
+    --min-disparity 4 \
+    --max-disparity 18 \
+    --duration 4
+```
+
+Analyze a side-by-side video:
+
+```bash
+PYTHONPATH=src python3 -m eros.cli ./sample-sbs.mp4 \
+    --layout sbs \
+    --output analysis.jsonl
+```
+
+Analyze an over-under / top-bottom video:
+
+```bash
+PYTHONPATH=src python3 -m eros.cli ./sample-tb.mp4 \
+    --layout tb \
+    --interval 0.25
+```
+
+Useful options:
+
+- `--center-x` and `--center-y`: simulated viewport center in normalized UV.
+- `--roi-width` and `--roi-height`: local analysis window size.
+- `--max-shift`: maximum horizontal disparity search range in pixels.
+- `--format`: `jsonl` or `csv`.
+
+Output fields include:
+
+- `disparity_px`: measured local disparity, `x_left - x_right`.
+- `target_offset_px`: suggested correction, currently `-disparity_px`.
+- `smoothed_offset_px`: filtered control value for a renderer.
+- `confidence`: confidence in the local stereo match.
+
+Render the analyzer output as a standalone HTML report:
+
+```bash
+PYTHONPATH=src python3 -m eros.visualize analysis.jsonl report.html
+```
+
+End-to-end synthetic check:
+
+```bash
+PYTHONPATH=src python3 -m eros.synthetic /tmp/eros-sample.mp4
+PYTHONPATH=src python3 -m eros.cli /tmp/eros-sample.mp4 \
+    --layout sbs \
+    --output /tmp/eros-analysis.jsonl
+PYTHONPATH=src python3 -m eros.visualize \
+    /tmp/eros-analysis.jsonl \
+    /tmp/eros-report.html
+```

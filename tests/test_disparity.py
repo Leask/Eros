@@ -1,0 +1,51 @@
+import numpy as np
+
+from eros.disparity import estimate_local_disparity
+
+
+def make_shifted_pair(
+    disparity_px: int,
+    height: int = 48,
+    width: int = 96,
+) -> tuple[np.ndarray, np.ndarray]:
+    rng = np.random.default_rng(7)
+    left = rng.integers(0, 255, size=(height, width), dtype=np.uint8)
+    right = np.zeros_like(left)
+
+    if disparity_px >= 0:
+        right[:, :width - disparity_px] = left[:, disparity_px:]
+    else:
+        shift = -disparity_px
+        right[:, shift:] = left[:, :width - shift]
+
+    return left, right
+
+
+def test_estimates_positive_disparity() -> None:
+    left, right = make_shifted_pair(9)
+
+    estimate = estimate_local_disparity(left, right, max_shift=16)
+
+    assert estimate.disparity_px == 9
+    assert estimate.confidence > 0.5
+    assert estimate.score > 0.9
+
+
+def test_estimates_negative_disparity() -> None:
+    left, right = make_shifted_pair(-6)
+
+    estimate = estimate_local_disparity(left, right, max_shift=16)
+
+    assert estimate.disparity_px == -6
+    assert estimate.confidence > 0.5
+    assert estimate.score > 0.9
+
+
+def test_flat_roi_has_zero_confidence() -> None:
+    left = np.zeros((32, 32), dtype=np.uint8)
+    right = np.zeros((32, 32), dtype=np.uint8)
+
+    estimate = estimate_local_disparity(left, right, max_shift=8)
+
+    assert estimate.confidence == 0.0
+

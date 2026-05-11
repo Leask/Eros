@@ -1,0 +1,671 @@
+# Eros Planning
+
+版本：0.1
+
+日期：2026-05-11
+
+## 1. 核心方向
+
+Eros 的目標是開發一個面向 Apple Vision Pro 與沉浸式設備的 3D 視頻播放器，用於改善 SBS、TB、L/R、U/D 等常見立體視頻在觀看不同深度內容時出現的重影、融合困難與視覺疲勞問題。
+
+這個播放器不應被理解為「自動調 IPD」工具。真正需要動態調節的是視頻渲染中的 convergence / zero-parallax plane / stereo offset，使使用者當前主要觀看區域的視差落入更容易融合的範圍。
+
+最重要的產品假設是：
+
+> 播放器不應尋找全畫面的平均最佳 offset，而應尋找使用者當前視野中心附近的最佳 offset。
+
+這個方向可稱為：
+
+> Realtime Stereo Autofocus
+
+即時立體自動對焦。
+
+## 2. 問題背景
+
+在現實世界中，眼睛看近處與遠處時會同時發生兩件事：
+
+- 輻輳：雙眼向內或向外轉動，使目標落在雙眼視網膜對應位置。
+- 調節：晶狀體改變形狀，使目標在視網膜上成像清晰。
+
+在目前主流 VR / MR 頭顯中，顯示器的物理焦平面基本固定，但 3D 內容通過左右眼視差模擬不同深度。這導致輻輳與調節之間出現衝突，也就是 Vergence-Accommodation Conflict。
+
+在傳統 SBS / TB 立體視頻中，還會額外存在以下問題：
+
+- 拍攝時雙攝 baseline 不一致。
+- 後期處理導致左右眼裁切、縮放、對齊不穩定。
+- 不同場景的主體深度差異很大。
+- 前景、人物、背景、字幕可能落在完全不同的視差層。
+- 播放器通常只能提供一個全局水平 offset。
+
+因此使用者常常會遇到：
+
+- 按遠處調整時，近處重影。
+- 按近處調整時，遠處不舒服。
+- 同一部影片在不同鏡頭中需要不同 offset。
+- VR180 / 360 內容在轉頭觀看不同區域時需要不同的局部調節。
+
+## 3. 重要結論
+
+### 3.0 長期目標是 Depth Video
+
+Eros 的最終目標不是把 SBS / TB 視頻簡單重新封裝成 Apple Spatial Video，而是逐步把傳統 stereo video 升級為 depth-aware、view-dependent、comfort-controlled 的 dynamic spatial media。
+
+更徹底的方向可稱為：
+
+> Depth Video / Dynamic Spatial Scene Video
+
+這一路線希望把左右眼視頻轉換為每幀帶有穩定 depth / disparity / mesh / layered depth image / gaussian representation 的時間連續 3D 場景，再由播放器根據當前雙眼視角重新渲染。
+
+目前 Apple 已經提供了幾個相關能力，但還沒有完整的通用 depth-video 路線：
+
+- MV-HEVC / Spatial Video：原生支持，但本質仍是 stereo video + metadata。
+- Spatial Scene：更接近 depth / geometry presentation，但目前主要面向 image。
+- Video Contour Map Metadata：能描述每幀局部 parallax，主要用於字幕與 UI 避免深度衝突。
+- APMP / projected media：支持 180 / 360 / wide-FOV 投影媒體，但不是通用 depth video。
+
+因此 Eros 需要分兩條路推進：
+
+- Track A：Realtime Stereo Autofocus。短期可落地，先用中心 ROI 的 local disparity 動態調節 offset。
+- Track B：Depth Video Renderer。長期方向，逐步將 stereo video 轉成可重渲染的 depth-aware dynamic scene。
+
+### 3.1 不以預分析作為第一方案
+
+預先對整個視頻進行深度分析可以提升品質，但不適合作為第一版核心路線。原因是：
+
+- 使用者希望即開即播。
+- 大量本地視頻不適合等待預處理。
+- 現代深度模型與局部匹配足夠快，可以低頻即時運行。
+- 本問題不需要每幀完整重建深度，只需要穩定估計當前觀看區域的最佳 offset。
+
+因此第一版應採用：
+
+> 實時播放 + 低頻抽樣分析 + 平滑插值控制。
+
+### 3.2 不做全局畫面分析作為主信號
+
+全局深度或全局視差平均值不能代表使用者真正看的地方。這個問題的出發點是：
+
+> 使用者看近處時不舒服，看遠處時又需要另一套調節。
+
+所以播放器必須感知使用者「大概率正在看哪個區域」。
+
+普通 visionOS App 不能依賴精確眼動數據，因為 Apple 對 eye input 有嚴格隱私限制。但播放器仍然知道：
+
+- 使用者頭部朝向。
+- 當前 camera / viewport 中心。
+- 視頻平面、球面或半球面的幾何位置。
+- 使用者在 VR180 / 360 中正在面向哪個方向。
+
+因此第一級信號應是：
+
+> viewport center / head-forward ray。
+
+也就是用視野中心作為 gaze proxy。
+
+### 3.3 AI 是控制器，不是主渲染管線
+
+AI 模型不應阻塞主播放幀率。主視頻可以穩定保持 60 / 90 fps 播放，AI 或 stereo matching 只在低頻後台產生控制信號。
+
+渲染端每幀只需要使用當前平滑後的 offset / depth scale / crop window。
+
+這類設計更接近相機中的自動曝光或自動對焦：
+
+- 主畫面連續穩定。
+- 分析模塊低頻運行。
+- 控制量平滑更新。
+- 低信心時保持上一個穩定狀態。
+
+## 4. 產品目標
+
+第一階段產品目標：
+
+- 支持 SBS / TB / L-R / U-D 立體視頻播放。
+- 支持平面影院模式與 VR180 / 360 模式的基礎播放。
+- 提供手動 stereo offset 調節。
+- 提供基於視野中心 ROI 的自動 offset 調節。
+- 不要求預先分析視頻。
+- 不依賴精確眼動數據。
+- 在自動模式失敗時可以自然回退到手動或固定 offset。
+
+非第一階段目標：
+
+- 不承諾完全消除 VAC。
+- 不承諾生成真正的光場或變焦顯示效果。
+- 不做完整視頻重建。
+- 不要求每幀都跑深度模型。
+- 不以 Enterprise eye tracking API 作為基礎依賴。
+
+## 5. 核心體驗設計
+
+使用者打開一個 SBS / TB 視頻後，可以選擇：
+
+- 手動模式：與傳統播放器類似，手動調整 stereo offset。
+- 自動模式：播放器根據視野中心區域自動估計最佳 offset。
+- 保守 / 標準 / 強化三檔：控制 offset 自動調節幅度與速度。
+
+自動模式下，播放器持續根據使用者視野中心附近的內容更新 offset。
+
+理想體驗是：
+
+- 使用者看近處人物時，近處更容易融合。
+- 使用者轉向遠處場景時，offset 緩慢移向遠處舒適值。
+- offset 變化不突然、不抖動、不造成畫面呼吸感。
+- 當分析結果不可靠時，播放器保持現狀，而不是頻繁誤調。
+
+## 6. 系統架構
+
+### 6.1 高層管線
+
+```text
+Video Decode
+    |
+    +--> Main Render Loop
+    |       |
+    |       +--> Apply smoothed stereo offset
+    |       +--> Present left/right views
+    |
+    +--> Low Frequency Analyzer
+            |
+            +--> Get viewport center UV
+            +--> Extract left/right ROI
+            +--> Estimate local disparity/depth
+            +--> Compute target offset
+            +--> Confidence gate
+            +--> Temporal smoothing
+            +--> Update render control state
+```
+
+### 6.2 低頻分析頻率
+
+初始建議：
+
+- 分析頻率：3-10 Hz。
+- ROI 尺寸：中心 15-30 度視角，或視頻畫面寬高的 20-35%。
+- 分析解析度：256-512px 寬。
+- 主渲染頻率：跟隨系統與視頻播放刷新率，不被分析頻率限制。
+
+### 6.3 信號優先級
+
+第一級信號：
+
+- viewport center / head-forward ray。
+
+第二級信號：
+
+- ROI 內 L/R stereo disparity。
+- ROI 內低頻 depth estimate。
+
+第三級信號：
+
+- 人臉 / 人體 / 主體檢測。
+- 運動區域。
+- 顯著性區域。
+- 高對比與高紋理區域。
+- 字幕區降權。
+
+人工控制信號：
+
+- 手動 offset override。
+- 用戶點選 / 拖動對焦區域。
+- 自動調節強度。
+- 最大調節速度。
+- 舒適偏置。
+
+## 7. 視野中心到視頻 ROI 的映射
+
+### 7.1 平面影院模式
+
+對於虛擬銀幕：
+
+1. 取得使用者當前 head-forward ray。
+2. 與視頻平面求交。
+3. 將交點轉換為視頻 UV。
+4. 以該 UV 為中心提取 ROI。
+5. 將 ROI 分別映射到左眼與右眼子畫面。
+
+### 7.2 VR180 模式
+
+對於 VR180：
+
+1. 取得 head-forward ray。
+2. 與半球投影模型對應。
+3. 將方向向量轉換到 equirectangular 或 fisheye 視頻 UV。
+4. 根據當前投影模型提取局部 ROI。
+
+### 7.3 VR360 模式
+
+對於 VR360：
+
+1. 取得 head-forward ray。
+2. 將方向轉成經緯度。
+3. 映射到 equirectangular UV。
+4. 注意跨越 U 邊界時的 ROI wrap。
+
+### 7.4 注意事項
+
+VR180 / 360 不應簡單使用全局水平像素平移作為最終解。早期 MVP 可以先用近似 offset，但長期應考慮在投影方向空間中做局部視差調整，避免邊緣與大角度區域產生幾何錯誤。
+
+## 8. Offset 估計方法
+
+### 8.1 Fast Path：局部 L/R Patch Matching
+
+第一版應優先嘗試不依賴大型 AI 模型的快速方法。因為 SBS / TB 視頻本身已經包含左右眼畫面，所以可以直接估計左右眼 ROI 之間的位移。
+
+可選方法：
+
+- Normalized cross-correlation。
+- Phase correlation。
+- Sparse feature matching。
+- Optical flow。
+- 簡化 stereo block matching。
+
+輸出：
+
+```text
+measuredDisparity
+confidence
+```
+
+基礎控制：
+
+```text
+targetOffset = -measuredDisparity + comfortBias
+```
+
+這一路徑的優點：
+
+- 很快。
+- 不依賴模型下載。
+- 不依賴語義理解。
+- 直接測量視頻中真實雙目視差。
+
+主要風險：
+
+- 低紋理區域不穩。
+- 暗場不穩。
+- ROI 內存在多個深度層時可能被背景或前景拉偏。
+- 字幕、邊緣、高對比背景可能干擾。
+
+### 8.2 AI Assist Path：低頻深度模型
+
+當 Fast Path 信心不足時，可以使用輕量深度模型提供輔助。
+
+候選模型：
+
+- Depth Anything V2 Small。
+- Video Depth Anything Small。
+- Depth Anything 3 Small / Base。
+
+AI 深度模型用途不是每幀重建，而是：
+
+- 幫助判斷 ROI 內主要深度層。
+- 協助過濾前景 / 背景干擾。
+- 在低紋理區域給出相對深度排序。
+- 與 stereo disparity 一起計算更穩定的 target offset。
+
+### 8.3 ROI 權重
+
+ROI 內不應使用普通平均值，而應使用加權中位數或魯棒統計。
+
+建議權重：
+
+```text
+weight =
+    centerGaussianWeight
+    * textureConfidence
+    * stereoMatchConfidence
+    * saliencyWeight
+    * semanticWeight
+```
+
+焦點視差：
+
+```text
+focusDisparity = weightedMedian(disparity, weight)
+```
+
+weighted median 比 average 更穩，能避免少量極端前景或背景把 offset 拉偏。
+
+## 9. 控制系統
+
+直接把 raw target offset 應用到畫面會造成跳動、呼吸感與疲勞。因此必須加入控制層。
+
+控制流程：
+
+```text
+rawOffset
+    -> confidence gate
+    -> deadband
+    -> temporal median
+    -> low-pass filter
+    -> velocity clamp
+    -> acceleration clamp
+    -> smoothedOffset
+```
+
+### 9.1 Confidence Gate
+
+低信心時不更新 offset。
+
+低信心例子：
+
+- ROI 內紋理不足。
+- 左右眼匹配不一致。
+- 多個深度峰值競爭。
+- scene cut 後尚未穩定。
+- 分析結果相對歷史值突變過大。
+
+### 9.2 Deadband
+
+如果 offset 變化小於人眼可感知或舒適閾值，保持不變。
+
+這可以避免控制量一直微小抖動。
+
+### 9.3 Low-pass Filter
+
+可使用 EMA：
+
+```text
+smoothedOffset =
+    alpha * targetOffset + (1 - alpha) * previousOffset
+```
+
+其中 alpha 可以根據 confidence 自適應調整。
+
+### 9.4 Rate Limit
+
+每秒最大 offset 變化量需要限制，避免在鏡頭切換或快速轉頭時突然跳變。
+
+## 10. 渲染策略
+
+### 10.1 MVP 渲染
+
+第一版可以先使用全局 horizontal offset：
+
+- 對左 / 右眼採樣 UV 加上相反方向偏移。
+- 必要時加入裁切或 floating window，避免邊緣露黑。
+- 支持手動 offset 疊加自動 offset。
+
+### 10.2 進階渲染
+
+後續可以增加：
+
+- disparity range compression。
+- 局部 warp。
+- depth-image-based rendering。
+- 邊緣 hole filling。
+- VR180 / 360 投影空間中的方向性 offset。
+
+但這些不應進入第一版核心，因為它們會引入 artifact 與性能風險。
+
+## 11. Apple Vision Pro 平台限制
+
+### 11.1 眼動數據限制
+
+普通 visionOS app 不能依賴精確 gaze 坐標。Apple 對 eye input 有明確隱私限制，不應把連續眼動資料作為基礎能力。
+
+因此第一版設計必須基於：
+
+- viewport center。
+- head pose。
+- interaction focus。
+- user-selected focus region。
+
+Enterprise API 或特殊權限可以作為未來分支，但不能作為產品基線。
+
+### 11.2 解碼與渲染
+
+播放器需要自定義渲染管線，而不是只依賴系統播放器 UI。
+
+可考慮：
+
+- AVFoundation / VideoToolbox 解碼。
+- Metal shader 做左右眼紋理採樣。
+- RealityKit / Compositor Services 管理沉浸式顯示。
+- CoreML / Metal Performance Shaders 執行低頻分析。
+
+### 11.3 性能原則
+
+主播放路徑必須優先於分析路徑。
+
+如果 AI / matching 負載過高：
+
+- 降低分析頻率。
+- 降低 ROI 分辨率。
+- 暫停 AI assist。
+- 保持上一個穩定 offset。
+- 回退到手動或固定模式。
+
+## 12. MVP 階段計劃
+
+### Phase 0：桌面原型
+
+目標：
+
+- 在 macOS 上讀取 SBS / TB 視頻。
+- 顯示左右眼 ROI。
+- 根據模擬 viewport center 提取 ROI。
+- 使用 patch matching 估計 local disparity。
+- 輸出 target offset 曲線。
+
+驗證：
+
+- 在不同影片片段中，估計 offset 是否符合手動舒適調節方向。
+- 低頻抽樣是否足夠穩定。
+- 控制系統是否能避免跳動。
+
+### Phase 1：基礎播放器
+
+目標：
+
+- 實作可播放 SBS / TB 的播放器。
+- 支持手動 horizontal offset。
+- 支持 smoothing、deadband、rate limit。
+- 支持平面影院模式。
+
+驗證：
+
+- 手動 offset 可用。
+- 自動控制關閉時行為等同普通播放器。
+- offset 調節不造成明顯卡頓。
+
+### Phase 2：視野中心自動 offset
+
+目標：
+
+- 接入 head pose / viewport center。
+- 將視野中心映射到視頻 UV。
+- 低頻提取中心 ROI。
+- 根據 ROI stereo matching 更新 target offset。
+
+驗證：
+
+- 看向不同區域時 offset 能跟隨內容深度變化。
+- 鏡頭切換時不突跳。
+- 低信心時能保持穩定。
+
+### Phase 3：AI 輔助
+
+目標：
+
+- 接入 Depth Anything V2 Small CoreML。
+- 在低頻 ROI 上運行深度估計。
+- 將深度結果作為 stereo matching 的輔助權重。
+
+驗證：
+
+- 暗場、低紋理、多深度層場景是否比 Fast Path 更穩。
+- AI 負載不影響播放。
+
+### Phase 4：VR180 / 360 支持
+
+目標：
+
+- 支持 equirectangular / fisheye 投影。
+- head-forward ray 到視頻 UV 映射。
+- ROI wrap 與投影邊界處理。
+
+驗證：
+
+- 轉頭時 ROI 正確跟隨。
+- 中心區域自動 offset 可用。
+- 邊緣區域沒有明顯幾何錯誤。
+
+### Phase 5：進階舒適度優化
+
+目標：
+
+- disparity range compression。
+- 局部 warp。
+- scene-aware offset profile。
+- 手動 focus tap。
+- 個人化 comfort calibration。
+
+驗證：
+
+- 相比單純全局 offset 是否明顯降低重影。
+- artifact 是否可接受。
+- 用戶是否更偏好保守模式還是強化模式。
+
+## 13. 評估方法
+
+### 13.1 工程指標
+
+- 主播放幀率。
+- 分析頻率。
+- 每次 ROI 分析耗時。
+- offset 更新延遲。
+- AI / GPU / ANE 使用率。
+- 電池與熱量影響。
+
+### 13.2 視覺穩定性指標
+
+- offset 速度。
+- offset 加速度。
+- offset 抖動幅度。
+- 低信心保持次數。
+- scene cut 後穩定時間。
+
+### 13.3 主觀體驗指標
+
+- 重影減少程度。
+- 眼睛疲勞程度。
+- 近景舒適度。
+- 遠景舒適度。
+- offset 變化是否可感知。
+- 自動模式是否比手動固定 offset 更省心。
+
+## 14. 主要風險
+
+### 14.1 視野中心不等於眼動
+
+使用者可能只轉眼不轉頭，尤其在虛擬大銀幕模式中。因此 viewport center 只是 gaze proxy，不是真正 gaze。
+
+緩解：
+
+- ROI 範圍不要太小。
+- 中心權重使用平滑 Gaussian，而不是硬中心點。
+- 提供手動點選 focus region。
+- 使用 saliency / face / motion 作為輔助。
+
+### 14.2 單一 offset 無法同時修復多深度層
+
+如果前景和背景視差都很大，單一 offset 只能優化其中一層。
+
+緩解：
+
+- 優先優化視野中心附近的主深度層。
+- 使用保守模式避免過度補償。
+- 後續加入 disparity compression。
+
+### 14.3 低頻分析可能跟不上快速鏡頭
+
+快速剪輯、快速轉頭、動作場景中，target offset 可能滯後。
+
+緩解：
+
+- scene cut detection。
+- 快速轉頭時降低更新權重。
+- 暫時保持上一個 offset。
+- 提高短時間分析頻率。
+
+### 14.4 AI 深度不一定等於雙目舒適視差
+
+單目深度模型給的是相對場景深度，不直接等於左右眼視差。
+
+緩解：
+
+- stereo matching 作為主信號。
+- AI depth 只作輔助。
+- offset 最終仍由左右眼局部視差校準。
+
+## 15. 參考方向
+
+### 模型與項目
+
+- Depth Anything V2：輕量單目深度模型，已有 CoreML 方向的實作與轉換探索。
+- Video Depth Anything：針對視頻深度一致性，適合作為低頻輔助。
+- Depth Anything 3：更前沿的多視角與 metric depth 研究方向。
+- RAFT-Stereo：成熟 stereo matching baseline。
+- FoundationStereo：高品質 stereo matching 方向，可用於離線或高品質比較。
+- VisionDepth3D / 類似 2D-to-3D 工具：可參考 depth-driven stereo generation 與視差強度控制。
+
+### 論文方向
+
+- Vergence-Accommodation Conflict。
+- Zone of Comfort for stereoscopic displays。
+- Stereo video disparity remapping。
+- Saliency-adaptive disparity mapping。
+- Depth-image-based rendering。
+- Temporally coherent video depth estimation。
+
+## 16. 當前決策
+
+目前採納的設計決策：
+
+- 最終技術願景是 Depth Video / Dynamic Spatial Scene Video。
+- Apple Spatial Video 轉碼是兼容路線，不是最終完整解法。
+- MVP 先做 Track A，不等待完整 depth-video 標準或 Apple 原生支持。
+- 第一版不做全片預分析。
+- 第一版不依賴精確眼動。
+- 第一版以 viewport center 作為 gaze proxy。
+- 第一版以中心 ROI local stereo disparity 作為主信號。
+- AI depth model 作為輔助，不作為主渲染依賴。
+- 主播放路徑必須與分析路徑解耦。
+- 所有自動 offset 必須經過 confidence gate 與 temporal smoothing。
+- 自動模式必須可以回退到手動固定 offset。
+
+## 17. 下一步
+
+第一個 MVP 從桌面原型開始，目標是驗證 Track A 的核心控制信號，而不是直接做完整 visionOS 播放器：
+
+1. 準備幾段典型 SBS / TB 測試視頻。
+2. 實作 ROI extraction。
+3. 實作 local L/R patch matching。
+4. 輸出 raw offset 曲線。
+5. 加入 smoothing / deadband / rate limit。
+6. 做一個簡單播放器或可視化工具，對比固定 offset 與自動 offset。
+
+一旦桌面原型證明 offset 曲線符合主觀舒適方向，再進入 Apple Vision Pro 播放器渲染管線實作。
+
+Phase 0 MVP 的最小交付物：
+
+- 一個命令行工具，讀取 SBS / TB 視頻。
+- 支持設定 layout、sample interval、viewport center、ROI 大小與 max disparity。
+- 對抽樣幀輸出 `disparity_px`、`target_offset_px`、`smoothed_offset_px`、`confidence`。
+- 提供合成測試，確保對已知位移的 stereo pair 能估計出正確方向與近似數值。
+
+Phase 0.1 的最小交付物：
+
+- 一個 synthetic video generator，生成已知 disparity schedule 的 SBS / TB 測試視頻。
+- 一個可視化工具，將 analyzer JSONL / CSV 轉為獨立 HTML 曲線報告。
+- 曲線至少包含 measured disparity、target offset、smoothed offset、confidence。
+- 用合成視頻做端到端檢查，證明變化的 disparity 能產生方向正確且平滑的 offset 曲線。
+
+Phase 0 MVP 暫不處理：
+
+- AVP 原生播放。
+- Metal shader。
+- CoreML 深度模型。
+- 每像素 warp。
+- Depth Video 生成。

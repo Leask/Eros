@@ -1,0 +1,75 @@
+import json
+from pathlib import Path
+
+from eros.visualize import load_records, render_html
+
+
+def sample_records() -> list[dict[str, object]]:
+    return [
+        {
+            'frame_index': 0,
+            'time_s': 0.0,
+            'disparity_px': 8.0,
+            'target_offset_px': -8.0,
+            'smoothed_offset_px': -8.0,
+            'offset_fraction': -0.05,
+            'confidence': 0.9,
+            'score': 0.95,
+            'second_score': 0.2,
+            'texture': 40.0,
+            'roi': {'x0': 1, 'y0': 2, 'x1': 3, 'y1': 4},
+            'updated': True,
+        },
+        {
+            'frame_index': 1,
+            'time_s': 0.5,
+            'disparity_px': 10.0,
+            'target_offset_px': -10.0,
+            'smoothed_offset_px': -8.5,
+            'offset_fraction': -0.053,
+            'confidence': 0.8,
+            'score': 0.92,
+            'second_score': 0.3,
+            'texture': 41.0,
+            'roi': {'x0': 1, 'y0': 2, 'x1': 3, 'y1': 4},
+            'updated': True,
+        },
+    ]
+
+
+def test_load_jsonl_records(tmp_path: Path) -> None:
+    path = tmp_path / 'analysis.jsonl'
+    path.write_text(
+        ''.join(json.dumps(record) + '\n' for record in sample_records()),
+        encoding='utf-8',
+    )
+
+    records = load_records(path)
+
+    assert len(records) == 2
+    assert records[0]['disparity_px'] == 8.0
+
+
+def test_load_csv_records(tmp_path: Path) -> None:
+    path = tmp_path / 'analysis.csv'
+    path.write_text(
+        'frame_index,time_s,disparity_px,updated\n'
+        '0,0.0,8.0,true\n',
+        encoding='utf-8',
+    )
+
+    records = load_records(path)
+
+    assert records[0]['frame_index'] == 0
+    assert records[0]['disparity_px'] == 8.0
+    assert records[0]['updated'] is True
+
+
+def test_render_html_contains_expected_sections() -> None:
+    rendered = render_html(sample_records(), title='Check')
+
+    assert '<h1>Check</h1>' in rendered
+    assert 'Measured disparity px' in rendered
+    assert 'Smoothed offset px' in rendered
+    assert 'Confidence' in rendered
+
