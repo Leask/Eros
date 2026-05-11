@@ -1,0 +1,385 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		18F83E94D3177415AE746EDE /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333B38013C8B11A95CCF4957 /* Renderer.swift */; };
+		26F731F0F9FE87CCE3B5EBCE /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17E30E8A18F1A458A6E89E38 /* ContentView.swift */; };
+		3372EF9E571C82A3391C2B2D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E1D1AFFF2806F71BC06FEF5A /* Assets.xcassets */; };
+		42A71CE278E5853EA2DCBF28 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B7B69E3A8CAB7EC1D97E155 /* AppModel.swift */; };
+		44E07A21CE9409BF01E5B356 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 902B0F78A8A425D2F3E7EF45 /* Shaders.metal */; };
+		6FA31DCC7BE016F38C63EB2E /* ToggleImmersiveSpaceButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9970CAD362B9FA0B0BABAFA8 /* ToggleImmersiveSpaceButton.swift */; };
+		BA7669DAB74BCA2C2378580C /* RenderControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9FCB0C732FE0B18F1EDA1EC /* RenderControl.swift */; };
+		CB377FF2962E33FD3DC00E65 /* ErosVisionPreviewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2359A2BDF6CA05D76DED9874 /* ErosVisionPreviewApp.swift */; };
+		CE5EB1269CE1C474BDB92FCA /* PreviewAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17353589578E4C7BBB32FA4 /* PreviewAsset.swift */; };
+		E0BD6E8BA48654C5F4404350 /* ErosLayerConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6653A3E53683D1EB7AC50639 /* ErosLayerConfiguration.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0C5E2444D808AEC0AB3C414F /* ShaderTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShaderTypes.h; sourceTree = "<group>"; };
+		17E30E8A18F1A458A6E89E38 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		2359A2BDF6CA05D76DED9874 /* ErosVisionPreviewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErosVisionPreviewApp.swift; sourceTree = "<group>"; };
+		333B38013C8B11A95CCF4957 /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
+		6653A3E53683D1EB7AC50639 /* ErosLayerConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErosLayerConfiguration.swift; sourceTree = "<group>"; };
+		8B7B69E3A8CAB7EC1D97E155 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		902B0F78A8A425D2F3E7EF45 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
+		94EF1E00E92572D6EB1DC1C6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9970CAD362B9FA0B0BABAFA8 /* ToggleImmersiveSpaceButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToggleImmersiveSpaceButton.swift; sourceTree = "<group>"; };
+		A17353589578E4C7BBB32FA4 /* PreviewAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewAsset.swift; sourceTree = "<group>"; };
+		B9FCB0C732FE0B18F1EDA1EC /* RenderControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderControl.swift; sourceTree = "<group>"; };
+		BB854F134DD6098571F18F98 /* ErosVisionPreview.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ErosVisionPreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1D1AFFF2806F71BC06FEF5A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		7BD6CFB8445AA0CD00422DC4 /* ErosVisionPreview */ = {
+			isa = PBXGroup;
+			children = (
+				8B7B69E3A8CAB7EC1D97E155 /* AppModel.swift */,
+				E1D1AFFF2806F71BC06FEF5A /* Assets.xcassets */,
+				17E30E8A18F1A458A6E89E38 /* ContentView.swift */,
+				6653A3E53683D1EB7AC50639 /* ErosLayerConfiguration.swift */,
+				2359A2BDF6CA05D76DED9874 /* ErosVisionPreviewApp.swift */,
+				94EF1E00E92572D6EB1DC1C6 /* Info.plist */,
+				A17353589578E4C7BBB32FA4 /* PreviewAsset.swift */,
+				B9FCB0C732FE0B18F1EDA1EC /* RenderControl.swift */,
+				333B38013C8B11A95CCF4957 /* Renderer.swift */,
+				902B0F78A8A425D2F3E7EF45 /* Shaders.metal */,
+				0C5E2444D808AEC0AB3C414F /* ShaderTypes.h */,
+				9970CAD362B9FA0B0BABAFA8 /* ToggleImmersiveSpaceButton.swift */,
+			);
+			path = ErosVisionPreview;
+			sourceTree = "<group>";
+		};
+		B8DFB1E00CCB4C9E0CF2B13B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BB854F134DD6098571F18F98 /* ErosVisionPreview.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BA70EA280A8FF285F014F1CD = {
+			isa = PBXGroup;
+			children = (
+				7BD6CFB8445AA0CD00422DC4 /* ErosVisionPreview */,
+				B8DFB1E00CCB4C9E0CF2B13B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5BED404288F7266437F0DA9E /* ErosVisionPreview */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 09E7408E259ED9D5B51A11AC /* Build configuration list for PBXNativeTarget "ErosVisionPreview" */;
+			buildPhases = (
+				87722FECB8F601BEBA67DE0D /* Sources */,
+				C51B7B87A5DAD77E68AA9100 /* Resources */,
+				A78F3D953E93DBFE5E530B55 /* Copy Preview Assets */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ErosVisionPreview;
+			packageProductDependencies = (
+			);
+			productName = ErosVisionPreview;
+			productReference = BB854F134DD6098571F18F98 /* ErosVisionPreview.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5ED51E2663CEA485885D4EC6 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					5BED404288F7266437F0DA9E = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 70718381B4B21A3E5EB48656 /* Build configuration list for PBXProject "ErosVisionPreview" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = BA70EA280A8FF285F014F1CD;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B8DFB1E00CCB4C9E0CF2B13B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5BED404288F7266437F0DA9E /* ErosVisionPreview */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C51B7B87A5DAD77E68AA9100 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3372EF9E571C82A3391C2B2D /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A78F3D953E93DBFE5E530B55 /* Copy Preview Assets */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Copy Preview Assets";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\nsrc=\"${SRCROOT}/PreviewAssets\"\ndst=\"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PreviewAssets\"\nif [ -d \"${src}\" ]; then\n    mkdir -p \"${dst}\"\n    rsync -a --delete --exclude='.gitignore' \"${src}/\" \"${dst}/\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		87722FECB8F601BEBA67DE0D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				42A71CE278E5853EA2DCBF28 /* AppModel.swift in Sources */,
+				26F731F0F9FE87CCE3B5EBCE /* ContentView.swift in Sources */,
+				E0BD6E8BA48654C5F4404350 /* ErosLayerConfiguration.swift in Sources */,
+				CB377FF2962E33FD3DC00E65 /* ErosVisionPreviewApp.swift in Sources */,
+				CE5EB1269CE1C474BDB92FCA /* PreviewAsset.swift in Sources */,
+				BA7669DAB74BCA2C2378580C /* RenderControl.swift in Sources */,
+				18F83E94D3177415AE746EDE /* Renderer.swift in Sources */,
+				44E07A21CE9409BF01E5B356 /* Shaders.metal in Sources */,
+				6FA31DCC7BE016F38C63EB2E /* ToggleImmersiveSpaceButton.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		11E32E14CB06B369E46A1CF1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = ErosVisionPreview/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.eros.VisionPreview;
+				SDKROOT = xros;
+				SUPPORTED_PLATFORMS = (
+					xros,
+					xrsimulator,
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = ErosVisionPreview/ShaderTypes.h;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		216A37293C6A4BB08EE44825 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = ErosVisionPreview;
+				SDKROOT = xros;
+				SUPPORTED_PLATFORMS = (
+					xros,
+					xrsimulator,
+				);
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		5E8E890F715AA8D588DA6D44 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = ErosVisionPreview/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.eros.VisionPreview;
+				SDKROOT = xros;
+				SUPPORTED_PLATFORMS = (
+					xros,
+					xrsimulator,
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = ErosVisionPreview/ShaderTypes.h;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		C90142ECCE7084C5BFED8D88 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = ErosVisionPreview;
+				SDKROOT = xros;
+				SUPPORTED_PLATFORMS = (
+					xros,
+					xrsimulator,
+				);
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		09E7408E259ED9D5B51A11AC /* Build configuration list for PBXNativeTarget "ErosVisionPreview" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				11E32E14CB06B369E46A1CF1 /* Debug */,
+				5E8E890F715AA8D588DA6D44 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		70718381B4B21A3E5EB48656 /* Build configuration list for PBXProject "ErosVisionPreview" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				216A37293C6A4BB08EE44825 /* Debug */,
+				C90142ECCE7084C5BFED8D88 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 5ED51E2663CEA485885D4EC6 /* Project object */;
+}

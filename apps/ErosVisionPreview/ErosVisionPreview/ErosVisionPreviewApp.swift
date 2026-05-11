@@ -1,0 +1,31 @@
+import ARKit
+import CompositorServices
+import SwiftUI
+
+@main
+struct ErosVisionPreviewApp: App {
+    @State private var appModel = AppModel()
+    @State private var arSession = ARKitSession()
+    @State private var renderControl = RenderControl()
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView(renderControl: renderControl)
+                .environment(appModel)
+        }
+        .defaultSize(width: 500, height: 520)
+
+        ImmersiveSpace(id: appModel.immersiveSpaceID) {
+            CompositorLayer(configuration: ErosLayerConfiguration()) {
+                layerRenderer in
+                Renderer.startRenderLoop(
+                    layerRenderer,
+                    appModel: appModel,
+                    renderControl: renderControl,
+                    arSession: arSession
+                )
+            }
+        }
+        .immersionStyle(selection: .constant(.full), in: .full)
+    }
+}

@@ -1,6 +1,6 @@
 # Eros Planning
 
-版本：0.1
+版本：0.2
 
 日期：2026-05-11
 
@@ -114,6 +114,20 @@ AI 模型不應阻塞主播放幀率。主視頻可以穩定保持 60 / 90 fps �
 - 分析模塊低頻運行。
 - 控制量平滑更新。
 - 低信心時保持上一個穩定狀態。
+
+### 3.4 真機主觀調試必須走 per-eye renderer
+
+普通 SwiftUI / AVPlayer 窗口即使能播放 SBS / TB 文件，也不能用來判斷 Eros 的核心效果，因為窗口內容通常會作為同一張 2D 表面呈現給雙眼。要主觀判斷 offset 是否讓融合更舒服，預覽 App 必須讓左右眼看到不同內容。
+
+第一個 visionOS preview MVP 因此採用：
+
+- CompositorServices 管理 immersive layer。
+- Metal vertex amplification 對左右 eye view 分別渲染。
+- 單張 staged SBS still frame 作為輸入。
+- shader 內根據 eye index 採樣左 / 右半幅。
+- UI 控制原始 / 調整後模式與 offset slider。
+
+這不是最終播放器，但它是必要的主觀驗證工具。只有先在真機確認「同一幀在特定 offset 下確實更容易融合」，再推進 AVPlayerItemVideoOutput 或 AVAssetReader 連續幀接入才有意義。
 
 ## 4. 產品目標
 
@@ -729,10 +743,34 @@ Phase 0.6 的最小交付物：
 - 預覽畫面上方為原始 stereo packing，下方為套用 offset 後的 stereo packing。
 - 第一版只平移右眼畫面並用黑邊填充，不做 crop / floating window / warp。
 
+Phase 0.7 的目標：
+
+桌面 preview 視頻不能可靠評估 stereo fusion，下一步需要直接在 Vision Pro 真機上主觀比較。Phase 0.7 先做 still-frame preview app，而不是一次接入完整視頻解碼。
+
+最小交付物：
+
+- 在 `apps/ErosVisionPreview` 生成 visionOS App。
+- 使用 CompositorServices + Metal 實作真正 per-eye stereo render path。
+- 支持從本地 SBS / TB 視頻抽取一張測試幀到 ignored `PreviewAssets`。
+- 支持根據 analyzer JSONL 讀取該時間點的 `smoothed_offset_px`。
+- 支持真機上打開 immersive preview、切換 original / adjusted、手動微調 offset。
+
+目前限制：
+
+- 只預覽 still frame，不做視頻連續解碼。
+- 還沒有把 viewport center / head-forward ray 回饋給 analyzer。
+- 真機安裝仍需要本地 Apple Developer signing team。
+- 如果本機缺少 Xcode Metal Toolchain，需要先執行 `xcodebuild -downloadComponent MetalToolchain`。
+
+下一步：
+
+- 把 staged still frame 換成 AVPlayerItemVideoOutput / CVMetalTextureCache 連續輸入。
+- 讓 renderer 每幀讀取 smoothed offset 曲線或 live analyzer 控制量。
+- 在真機上記錄 original vs adjusted 的主觀可融合區間，回饋到控制器的 smoothing、max-speed、confidence gate 參數。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。
-- Metal shader。
 - CoreML 深度模型。
 - 每像素 warp。
 - Depth Video 生成。

@@ -109,3 +109,58 @@ the preview resolution.
 Generated report files under `reports/` are ignored by git. Keep reproducible
 code, commands, and test expectations in the repository; keep local media
 analysis artifacts local.
+
+## visionOS Preview App
+
+`apps/ErosVisionPreview` is a first subjective-debugging app for Apple Vision
+Pro. It uses CompositorServices + Metal instead of a normal SwiftUI video
+window, so the immersive preview can render the SBS left half to the left eye
+and the SBS right half to the right eye. The current version is intentionally a
+still-frame preview: it validates whether the measured offset is more
+comfortable before we replace the staged image with realtime video frames.
+
+Stage a local still frame from the ignored test video:
+
+```bash
+PYTHONPATH=src python3 scripts/stage_vision_preview_asset.py \
+    test_video/test_01.mp4 \
+    apps/ErosVisionPreview/PreviewAssets \
+    --analysis reports/test_01_phase05_gradient.jsonl \
+    --layout sbs \
+    --time 55.055 \
+    --eye-width 1024
+```
+
+The staged `StereoFrame.png` and `Config.json` stay local under
+`apps/ErosVisionPreview/PreviewAssets/` and are ignored by git. They are copied
+into the app bundle by the Xcode build script.
+
+Generate the Xcode project and compile:
+
+```bash
+xcodegen generate --spec apps/ErosVisionPreview/project.yml
+xcodebuild -project apps/ErosVisionPreview/ErosVisionPreview.xcodeproj \
+    -target ErosVisionPreview \
+    -configuration Debug \
+    -sdk xrsimulator \
+    build
+xcodebuild -project apps/ErosVisionPreview/ErosVisionPreview.xcodeproj \
+    -target ErosVisionPreview \
+    -configuration Debug \
+    -sdk xros \
+    CODE_SIGNING_ALLOWED=NO \
+    build
+```
+
+If Xcode reports a missing Metal toolchain, install the component once:
+
+```bash
+xcodebuild -downloadComponent MetalToolchain
+```
+
+For real-device debugging, open
+`apps/ErosVisionPreview/ErosVisionPreview.xcodeproj`, select the
+`ErosVisionPreview` target, choose an Apple Vision Pro device, set a development
+team if Xcode asks for signing, and run. Use the window controls to toggle
+`Adjusted` and move the offset slider while the immersive stereo preview is
+open.

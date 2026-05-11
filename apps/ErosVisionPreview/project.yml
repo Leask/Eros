@@ -1,0 +1,68 @@
+name: ErosVisionPreview
+
+options:
+    createIntermediateGroups: true
+    deploymentTarget:
+        visionOS: '26.0'
+
+configs:
+    Debug: debug
+    Release: release
+
+settings:
+    base:
+        SWIFT_VERSION: '5.0'
+        SWIFT_STRICT_CONCURRENCY: complete
+        PRODUCT_NAME: ErosVisionPreview
+        MARKETING_VERSION: '0.1'
+        CURRENT_PROJECT_VERSION: '1'
+        SUPPORTED_PLATFORMS:
+            - xros
+            - xrsimulator
+
+targets:
+    ErosVisionPreview:
+        type: application
+        platform: visionOS
+        deploymentTarget: '26.0'
+        sources:
+            - path: ErosVisionPreview
+        resources:
+            - path: PreviewAssets
+              type: folder
+        postBuildScripts:
+            - name: Copy Preview Assets
+              basedOnDependencyAnalysis: false
+              script: |
+                  set -euo pipefail
+                  src="${SRCROOT}/PreviewAssets"
+                  dst="${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PreviewAssets"
+                  if [ -d "${src}" ]; then
+                      mkdir -p "${dst}"
+                      rsync -a --delete --exclude='.gitignore' "${src}/" "${dst}/"
+                  fi
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: dev.eros.VisionPreview
+                INFOPLIST_FILE: ErosVisionPreview/Info.plist
+                SWIFT_OBJC_BRIDGING_HEADER: ErosVisionPreview/ShaderTypes.h
+                CODE_SIGN_STYLE: Automatic
+                TARGETED_DEVICE_FAMILY: 7
+                SUPPORTED_PLATFORMS:
+                    - xros
+                    - xrsimulator
+                ENABLE_USER_SCRIPT_SANDBOXING: 'NO'
+
+schemes:
+    ErosVisionPreview:
+        build:
+            targets:
+                ErosVisionPreview: all
+        run:
+            config: Debug
+        profile:
+            config: Release
+        analyze:
+            config: Debug
+        archive:
+            config: Release
