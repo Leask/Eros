@@ -71,7 +71,11 @@ def coerce_csv_value(key: str, value: str) -> object:
         return value
 
 
-def render_html(records: Iterable[Record], title: str = 'Eros Analysis') -> str:
+def render_html(
+    records: Iterable[Record],
+    title: str = 'Eros Analysis',
+    max_diagnostics: int = 24,
+) -> str:
     """Render analyzer records as standalone HTML."""
 
     record_list = list(records)
@@ -105,6 +109,7 @@ def render_html(records: Iterable[Record], title: str = 'Eros Analysis') -> str:
         ),
     ]
     summary = render_summary(record_list)
+    diagnostics = render_roi_diagnostics(record_list, max_diagnostics)
 
     return f"""<!doctype html>
 <html lang="en">
@@ -139,6 +144,36 @@ body {{
 .chart {{
     margin: 24px 0;
 }}
+.diagnostics {{
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    margin: 24px 0;
+}}
+.roi-frame {{
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 12px;
+}}
+.roi-grid {{
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}}
+.roi-cell {{
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 11px;
+    min-height: 56px;
+    padding: 6px;
+}}
+.roi-cell.rejected {{
+    color: #6b7280;
+    text-decoration: line-through;
+}}
+.roi-cell.boundary {{
+    border-color: #dc2626;
+}}
 svg {{
     border: 1px solid #d1d5db;
     border-radius: 8px;
@@ -150,6 +185,7 @@ svg {{
 <h1>{escaped_title}</h1>
 {summary}
 {''.join(charts)}
+{diagnostics}
 </body>
 </html>
 """
@@ -182,6 +218,94 @@ def render_summary(records: list[Record]) -> str:
         for label, value in metrics
     )
     return f'<div class="summary">{items}</div>'
+
+
+def render_roi_diagnostics(
+    records: list[Record],
+    max_diagnostics: int,
+) -> str:
+    """Render per-frame ROI sample diagnostics for JSONL records."""
+
+    frames = [
+        record
+        for record in records[:max(0, max_diagnostics)]
+        if isinstance(record.get('samples'), list)
+    ]
+    if not frames:
+        return ''
+
+    rendered_frames = ''.join(render_roi_frame(record) for record in frames)
+    return (
+        '<section>'
+        '<h2>ROI Diagnostics</h2>'
+        '<div class="diagnostics">'
+        f'{rendered_frames}'
+        '</div>'
+        '</section>'
+    )
+
+
+def render_roi_frame(record: Record) -> str:
+    """Render one frame's ROI sample grid."""
+
+    samples = record.get('samples')
+    if not isinstance(samples, list):
+        return ''
+
+    sample_records = [
+        sample
+        for sample in samples
+        if isinstance(sample, dict)
+    ]
+    sample_records.sort(
+        key=lambda sample: (
+            float(sample.get('center_y', 0.0)),
+            float(sample.get('center_x', 0.0)),
+        )
+    )
+    cells = ''.join(render_roi_cell(sample) for sample in sample_records)
+    time_s = float(record.get('time_s', 0.0))
+    confidence = float(record.get('confidence', 0.0))
+    disparity = float(record.get('disparity_px', 0.0))
+    accepted = int(record.get('accepted_samples', 0))
+    total = int(record.get('sample_count', len(sample_records)))
+    boundary = int(record.get('boundary_samples', 0))
+
+    return (
+        '<div class="roi-frame">'
+        f'<strong>t={time_s:.2f}s</strong><br>'
+        f'd={disparity:.1f}px conf={confidence:.3f}<br>'
+        f'accepted={accepted}/{total} boundary={boundary}'
+        f'<div class="roi-grid">{cells}</div>'
+        '</div>'
+    )
+
+
+def render_roi_cell(sample: Record) -> str:
+    """Render one ROI sample cell."""
+
+    confidence = float(sample.get('confidence', 0.0))
+    weight = float(sample.get('combined_weight', 0.0))
+    disparity = float(sample.get('disparity_px', 0.0))
+    accepted = bool(sample.get('accepted', False))
+    boundary = bool(sample.get('boundary_hit', False))
+    red = int(255 - confidence * 95)
+    green = int(245 - confidence * 95)
+    blue = int(255 - confidence * 15)
+    classes = ['roi-cell']
+    if not accepted:
+        classes.append('rejected')
+    if boundary:
+        classes.append('boundary')
+
+    return (
+        f'<div class="{html.escape(" ".join(classes))}" '
+        f'style="background: rgb({red}, {green}, {blue});">'
+        f'd={disparity:.0f}<br>'
+        f'c={confidence:.2f}<br>'
+        f'w={weight:.2f}'
+        '</div>'
+    )
 
 
 def render_chart(
@@ -346,6 +470,12 @@ def build_parser() -> argparse.ArgumentParser:
         default='Eros Analysis',
         help='Report title.',
     )
+    parser.add_argument(
+        '--max-diagnostics',
+        type=int,
+        default=24,
+        help='Maximum frames shown in ROI diagnostics.',
+    )
     return parser
 
 
@@ -353,7 +483,11 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     records = load_records(args.input, args.format)
     args.output.write_text(
-        render_html(records, title=args.title),
+        render_html(
+            records,
+            title=args.title,
+            max_diagnostics=args.max_diagnostics,
+        ),
         encoding='utf-8',
     )
     return 0

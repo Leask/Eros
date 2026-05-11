@@ -23,6 +23,7 @@ class AnalyzerConfig:
     roi_grid: int = 1
     roi_stride: float = 0.50
     min_sample_confidence: float = 0.05
+    reject_boundary_samples: bool = True
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,8 @@ class RoiSample:
     second_score: float
     texture: float
     roi: RoiBounds
+    boundary_hit: bool
+    accepted: bool
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ class FrameAnalysis:
     roi: RoiBounds
     sample_count: int
     accepted_samples: int
+    boundary_samples: int
     samples: list[RoiSample]
     updated: bool
 
@@ -80,7 +84,11 @@ def analyze_frame(
         right=views.right,
         config=config,
     )
-    focus = aggregate_samples(samples, config.min_sample_confidence)
+    focus = aggregate_samples(
+        samples,
+        min_sample_confidence=config.min_sample_confidence,
+        reject_boundary_samples=config.reject_boundary_samples,
+    )
     target_offset_px = -focus.disparity_px
     state = controller.update(
         target_offset_px=target_offset_px,
@@ -109,6 +117,7 @@ def analyze_frame(
         roi=center_sample.roi,
         sample_count=len(samples),
         accepted_samples=focus.accepted_samples,
+        boundary_samples=focus.boundary_samples,
         samples=samples,
         updated=state.updated,
     )
@@ -124,6 +133,7 @@ class FocusEstimate:
     second_score: float
     texture: float
     accepted_samples: int
+    boundary_samples: int
 
 
 def collect_roi_samples(
@@ -142,7 +152,14 @@ def collect_roi_samples(
             right_roi=right_roi,
             max_shift=config.max_shift,
         )
+        boundary_hit = abs(estimate.disparity_px) >= float(config.max_shift)
+        accepted = (
+            estimate.confidence >= config.min_sample_confidence
+            and not (boundary_hit and config.reject_boundary_samples)
+        )
         combined_weight = center_weight * estimate.confidence
+        if not accepted:
+            combined_weight = 0.0
         samples.append(
             RoiSample(
                 center_x=spec.center_x,
@@ -155,6 +172,8 @@ def collect_roi_samples(
                 second_score=estimate.second_score,
                 texture=estimate.texture,
                 roi=bounds,
+                boundary_hit=boundary_hit,
+                accepted=accepted,
             )
         )
 
@@ -206,6 +225,7 @@ def sample_roi_specs(config: AnalyzerConfig) -> list[tuple[RoiSpec, float]]:
 def aggregate_samples(
     samples: list[RoiSample],
     min_sample_confidence: float,
+    reject_boundary_samples: bool = True,
 ) -> FocusEstimate:
     """Aggregate local ROI samples into one robust focus estimate."""
 
@@ -213,8 +233,10 @@ def aggregate_samples(
         sample
         for sample in samples
         if sample.confidence >= min_sample_confidence
+        and not (sample.boundary_hit and reject_boundary_samples)
         and sample.combined_weight > 0.0
     ]
+    boundary_samples = sum(1 for sample in samples if sample.boundary_hit)
     if not accepted:
         best = max(samples, key=lambda sample: sample.combined_weight)
         return FocusEstimate(
@@ -224,6 +246,7 @@ def aggregate_samples(
             second_score=best.second_score,
             texture=best.texture,
             accepted_samples=0,
+            boundary_samples=boundary_samples,
         )
 
     weights = [sample.combined_weight for sample in accepted]
@@ -251,6 +274,7 @@ def aggregate_samples(
             weights,
         ),
         accepted_samples=len(accepted),
+        boundary_samples=boundary_samples,
     )
 
 

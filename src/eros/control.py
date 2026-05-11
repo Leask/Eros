@@ -13,6 +13,7 @@ class OffsetControlConfig:
     deadband_px: float = 0.25
     max_velocity_px_s: float = 48.0
     min_confidence: float = 0.20
+    snap_min_confidence: float = 0.75
     snap_first: bool = True
 
 
@@ -50,6 +51,9 @@ class OffsetController:
             return OffsetState(offset_px=self._offset_px, updated=False)
 
         if self.config.snap_first and not self._initialized:
+            if confidence < self.config.snap_min_confidence:
+                self._time_s = time_s
+                return OffsetState(offset_px=self._offset_px, updated=False)
             self._offset_px = target_offset_px
             self._time_s = time_s
             self._initialized = True
@@ -78,4 +82,3 @@ class OffsetController:
 
 def _sign(value: float) -> float:
     return -1.0 if value < 0 else 1.0
-

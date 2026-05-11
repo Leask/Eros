@@ -19,6 +19,15 @@ def test_first_confident_update_snaps_to_target() -> None:
     assert state.updated is True
 
 
+def test_first_low_confidence_update_does_not_snap() -> None:
+    controller = OffsetController()
+
+    state = controller.update(160.0, confidence=0.55, time_s=0.0)
+
+    assert state.offset_px == 0.0
+    assert state.updated is False
+
+
 def test_rate_limit_bounds_large_change() -> None:
     controller = OffsetController(
         OffsetControlConfig(
@@ -32,4 +41,3 @@ def test_rate_limit_bounds_large_change() -> None:
     state = controller.update(100.0, confidence=1.0, time_s=0.5)
 
     assert state.offset_px == 5.0
-

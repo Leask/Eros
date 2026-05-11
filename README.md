@@ -40,6 +40,8 @@ Useful options:
 - `--max-shift`: maximum horizontal disparity search range in pixels.
 - `--roi-grid`: odd-sized local sample grid around the viewport center.
 - `--roi-stride`: spacing between sample centers, in ROI-size units.
+- Boundary-hit ROI samples are rejected by default. Use
+  `--keep-boundary-samples` only for debugging.
 - `--format`: `jsonl` or `csv`.
 
 Output fields include:
@@ -50,12 +52,17 @@ Output fields include:
 - `confidence`: confidence in the local stereo match.
 - `sample_count`: number of ROI samples considered.
 - `accepted_samples`: number of ROI samples accepted into aggregation.
+- `boundary_samples`: number of ROI samples that hit the disparity search edge.
 
 Render the analyzer output as a standalone HTML report:
 
 ```bash
 PYTHONPATH=src python3 -m eros.visualize analysis.jsonl report.html
 ```
+
+JSONL reports include ROI diagnostics grids for the first sampled frames. Each
+cell shows local disparity, confidence, and combined weight. Red borders mark
+samples that hit the search boundary and were rejected.
 
 End-to-end synthetic check:
 

@@ -3,12 +3,14 @@ import numpy as np
 
 from eros.analyzer import (
     AnalyzerConfig,
+    RoiSample,
+    aggregate_samples,
     analyze_frame,
     sample_roi_specs,
     weighted_median,
 )
 from eros.control import OffsetController
-from eros.roi import RoiSpec
+from eros.roi import RoiBounds, RoiSpec
 
 
 def make_sbs_frame(disparity_px: int) -> np.ndarray:
@@ -86,3 +88,41 @@ def test_weighted_median_prefers_high_weight_value() -> None:
 def test_weighted_median_rejects_mismatched_lengths() -> None:
     with pytest.raises(ValueError):
         weighted_median([1.0], [1.0, 2.0])
+
+
+def test_aggregate_rejects_boundary_samples() -> None:
+    samples = [
+        make_sample(disparity=64.0, confidence=0.9, boundary_hit=True),
+        make_sample(disparity=8.0, confidence=0.5, boundary_hit=False),
+    ]
+
+    result = aggregate_samples(
+        samples,
+        min_sample_confidence=0.05,
+        reject_boundary_samples=True,
+    )
+
+    assert result.disparity_px == 8.0
+    assert result.accepted_samples == 1
+    assert result.boundary_samples == 1
+
+
+def make_sample(
+    disparity: float,
+    confidence: float,
+    boundary_hit: bool,
+) -> RoiSample:
+    return RoiSample(
+        center_x=0.5,
+        center_y=0.5,
+        center_weight=1.0,
+        disparity_px=disparity,
+        confidence=confidence,
+        combined_weight=confidence,
+        score=0.9,
+        second_score=0.1,
+        texture=40.0,
+        roi=RoiBounds(0, 0, 10, 10),
+        boundary_hit=boundary_hit,
+        accepted=not boundary_hit,
+    )

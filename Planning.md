@@ -669,6 +669,13 @@ Phase 0.2 的最小交付物：
 - 使用 confidence-weighted median 聚合 disparity，避免單一窗口失效或被局部 artifact 拉偏。
 - 在輸出中提供 `sample_count`、`accepted_samples` 與每個 ROI sample 的 confidence / weight diagnostics。
 
+Phase 0.3 的最小交付物：
+
+- HTML 報告顯示每個抽樣幀的 ROI diagnostics grid，便於用真視頻定位低信心、錯配與局部 artifact。
+- 對命中 disparity search boundary 的 sample 做顯式標記，默認從聚合中排除。
+- 控制器首次 snap 需要更高 confidence，避免真視頻中的中等信心大跳變直接改變 offset。
+- CLI 保留 `--keep-boundary-samples` 調試入口，用於觀察邊界命中是否是搜尋範圍不足造成的。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。

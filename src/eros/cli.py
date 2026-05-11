@@ -82,6 +82,11 @@ def build_parser() -> argparse.ArgumentParser:
         help='Minimum confidence for a local ROI sample to be aggregated.',
     )
     parser.add_argument(
+        '--keep-boundary-samples',
+        action='store_true',
+        help='Keep ROI samples that hit the disparity search boundary.',
+    )
+    parser.add_argument(
         '--format',
         choices=['jsonl', 'csv'],
         default='jsonl',
@@ -116,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         roi_grid=args.roi_grid,
         roi_stride=args.roi_stride,
         min_sample_confidence=args.min_sample_confidence,
+        reject_boundary_samples=not args.keep_boundary_samples,
     )
     controller = OffsetController(OffsetControlConfig())
 
@@ -199,6 +205,7 @@ def write_results(
         'texture',
         'sample_count',
         'accepted_samples',
+        'boundary_samples',
         'updated',
         'roi_x0',
         'roi_y0',

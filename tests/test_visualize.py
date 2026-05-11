@@ -18,6 +18,20 @@ def sample_records() -> list[dict[str, object]]:
             'second_score': 0.2,
             'texture': 40.0,
             'roi': {'x0': 1, 'y0': 2, 'x1': 3, 'y1': 4},
+            'sample_count': 1,
+            'accepted_samples': 1,
+            'boundary_samples': 0,
+            'samples': [
+                {
+                    'center_x': 0.5,
+                    'center_y': 0.5,
+                    'disparity_px': 8.0,
+                    'confidence': 0.9,
+                    'combined_weight': 0.9,
+                    'accepted': True,
+                    'boundary_hit': False,
+                }
+            ],
             'updated': True,
         },
         {
@@ -32,6 +46,20 @@ def sample_records() -> list[dict[str, object]]:
             'second_score': 0.3,
             'texture': 41.0,
             'roi': {'x0': 1, 'y0': 2, 'x1': 3, 'y1': 4},
+            'sample_count': 1,
+            'accepted_samples': 0,
+            'boundary_samples': 1,
+            'samples': [
+                {
+                    'center_x': 0.5,
+                    'center_y': 0.5,
+                    'disparity_px': 10.0,
+                    'confidence': 0.8,
+                    'combined_weight': 0.0,
+                    'accepted': False,
+                    'boundary_hit': True,
+                }
+            ],
             'updated': True,
         },
     ]
@@ -72,4 +100,5 @@ def test_render_html_contains_expected_sections() -> None:
     assert 'Measured disparity px' in rendered
     assert 'Smoothed offset px' in rendered
     assert 'Confidence' in rendered
-
+    assert 'ROI Diagnostics' in rendered
+    assert 'accepted=0/1 boundary=1' in rendered
