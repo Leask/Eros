@@ -57,7 +57,10 @@ Output fields include:
 Render the analyzer output as a standalone HTML report:
 
 ```bash
-PYTHONPATH=src python3 -m eros.visualize analysis.jsonl report.html
+mkdir -p reports
+PYTHONPATH=src python3 -m eros.visualize \
+    analysis.jsonl \
+    reports/report.html
 ```
 
 JSONL reports include ROI diagnostics grids for the first sampled frames. Each
@@ -70,8 +73,12 @@ End-to-end synthetic check:
 PYTHONPATH=src python3 -m eros.synthetic /tmp/eros-sample.mp4
 PYTHONPATH=src python3 -m eros.cli /tmp/eros-sample.mp4 \
     --layout sbs \
-    --output /tmp/eros-analysis.jsonl
+    --output reports/eros-analysis.jsonl
 PYTHONPATH=src python3 -m eros.visualize \
-    /tmp/eros-analysis.jsonl \
-    /tmp/eros-report.html
+    reports/eros-analysis.jsonl \
+    reports/eros-report.html
 ```
+
+Generated report files under `reports/` are ignored by git. Keep reproducible
+code, commands, and test expectations in the repository; keep local media
+analysis artifacts local.

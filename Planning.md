@@ -675,6 +675,7 @@ Phase 0.3 的最小交付物：
 - 對命中 disparity search boundary 的 sample 做顯式標記，默認從聚合中排除。
 - 控制器首次 snap 需要更高 confidence，避免真視頻中的中等信心大跳變直接改變 offset。
 - CLI 保留 `--keep-boundary-samples` 調試入口，用於觀察邊界命中是否是搜尋範圍不足造成的。
+- 本地真視頻分析報告輸出到 `reports/`，但生成的 HTML / JSONL / CSV 不納入 git。
 
 Phase 0 MVP 暫不處理：
 
