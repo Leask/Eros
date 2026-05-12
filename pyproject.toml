@@ -8,8 +8,16 @@ dependencies = [
     'opencv-python>=4.8',
 ]
 
+[project.optional-dependencies]
+depth = [
+    'pillow>=10',
+    'torch>=2.3',
+    'transformers>=4.41',
+]
+
 [project.scripts]
 eros-analyze = 'eros.cli:main'
+eros-depth-track = 'eros.depth_track:main'
 eros-preview = 'eros.preview:main'
 eros-synthetic = 'eros.synthetic:main'
 eros-visualize = 'eros.visualize:main'

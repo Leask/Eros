@@ -831,6 +831,43 @@ Apple 官方的 side-by-side to multiview HEVC 路線值得保留為對照組。
 - 如果 native spatial video 仍然不舒服，證明問題主要在內容局部深度/注視點，不在容器，主線繼續推進 dynamic-offset renderer。
 - 後續可以把 analyzer 的安全 offset 映射成 `horizontalDisparityAdjustment`，自動生成幾個候選 native spatial video 版本。
 
+Phase 0.9：離線深度軌道與視野中心動態 offset
+
+結論更新：Apple APMP / MV-HEVC projected playback 的主觀效果更好，主要因為它走系統級 projected media pipeline，左右眼 layer 語義、投影幾何、frame timing、late reprojection 和 compositor 校正都更完整。但 VAC 仍然存在；Apple 這條路線在第三方播放器內可調控制面很少，不能直接實現「根據用戶當前看向的深度動態調 offset」。
+
+Phase 0.9 回到自研 SBS renderer。先不做實時模型推理，而是把 5 分鐘測試片每 5 秒抽樣一次，生成類似字幕軌的 JSONL depth track。播放時根據當前視野中心在深度網格上取樣，做時間插值與平滑，再映射到 right-eye offset。
+
+模型選型：
+
+- 首選 `depth-anything/Depth-Anything-V2-Small-hf`。
+- 理由：Transformers 原生 `AutoModelForDepthEstimation`，Apache-2.0，約 24.8M 參數，Hugging Face 下載量最高，macOS 上可用 PyTorch MPS，且 Apple 發布過 `apple/coreml-depth-anything-v2-small`，方便未來轉 CoreML / ANE 路線。
+- 暫不把 DA3 作為 MVP 首選：DA3 更新且可能更強，但主要依賴 `depth-anything-3` 生態；第一版先選更穩定、跨平台和 Apple 生態更成熟的 V2 Small。
+
+已落地內容：
+
+- 新增 `eros.depth_track` / `eros-depth-track` CLI。
+- 支持 SBS / TB / OU frame packing，默認抽左眼。
+- 支持按秒抽樣、限制 sample 數、選模型、選 torch device、調整 grid size。
+- 輸出 JSONL：
+  - 第一行為 metadata。
+  - 後續每行為 `depth_sample`。
+  - 每筆保存 64x32 `relative_nearness_grid`，按每幀 2%-98% percentile robust normalization，量化到 0-1000。
+  - 每筆同時保存中心 ROI 的 mean / median / p10 / p90，方便初期不接完整 UV sampling 也能做 center-based 試驗。
+- 生成測試軌道：
+  - `reports/test_01_sbs_180_8k_5m_depth_v2_small_5s.jsonl`
+  - 61 samples，0s 到 300s，每 5s 一筆，64x32 grid，約 594KB。
+
+下一步：
+
+- 在 `ErosVisionPreview` 中讀取 depth-track JSONL URL。
+- 根據播放時間插值相鄰 depth samples。
+- 先以視野中心 `(0.5, 0.5)` 取樣，再接 headset pose / projection mapping 取得真正 viewport center UV。
+- 將 relative-nearness 映射到 offset：先做保守 bounded curve，再加低通濾波與最大變化速度限制。
+- 在真機上比較三種模式：
+  - fixed manual offset。
+  - center-depth dynamic offset。
+  - depth-track dynamic offset + manual trim。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。

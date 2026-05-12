@@ -185,6 +185,33 @@ The offset slider applies a manual UV correction while the immersive video is
 open. Older staged still-frame `PreviewAssets/Config.json` values are not used
 by the streaming player.
 
+## Depth Track Experiment
+
+The first dynamic-depth route keeps inference offline and writes a subtitle-like
+JSONL track. The chosen MVP model is
+`depth-anything/Depth-Anything-V2-Small-hf`: it is Apache-2.0, runs through
+Transformers, is small enough for Apple Silicon MPS, and has a matching Apple
+CoreML variant for a later on-device route.
+
+Generate one depth record every 5 seconds:
+
+```bash
+PYTHONPATH=src python3 -m eros.depth_track \
+    reports/test_01_sbs_180_8k_5m_audio.mp4 \
+    --output reports/test_01_sbs_180_8k_5m_depth_v2_small_5s.jsonl \
+    --interval 5 \
+    --grid-width 64 \
+    --grid-height 32 \
+    --progress
+```
+
+The output starts with a metadata row, followed by `depth_sample` rows. Each
+sample stores a per-frame percentile-normalized `relative_nearness_grid`
+quantized to integers from `0` to `1000`. The current test output has 61 samples
+from `0s` through `300s`, with a 64x32 grid per sample. Playback can later
+sample this grid at the current viewport-center UV, interpolate between adjacent
+time samples, and feed the result into the dynamic offset controller.
+
 Generate the Xcode project and compile:
 
 ```bash
