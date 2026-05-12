@@ -19,6 +19,15 @@
     <string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key>
+        <true/>
+    </dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Eros streams local test videos from the development Mac.</string>
+    <key>NSWorldSensingUsageDescription</key>
+    <string>Eros uses world tracking to place the stereo preview in space.</string>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationPreferredDefaultSceneSessionRole</key>

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ToggleImmersiveSpaceButton: View {
-    @Environment(AppModel.self) private var appModel
+    @EnvironmentObject private var appModel: AppModel
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
 
@@ -11,16 +11,20 @@ struct ToggleImmersiveSpaceButton: View {
                 switch appModel.immersiveSpaceState {
                     case .open:
                         appModel.immersiveSpaceState = .inTransition
+                        print("ErosDebug: dismiss immersive space")
                         await dismissImmersiveSpace()
 
                     case .closed:
                         appModel.immersiveSpaceState = .inTransition
+                        print("ErosDebug: open immersive space requested")
                         switch await openImmersiveSpace(
                             id: appModel.immersiveSpaceID
                         ) {
                             case .opened:
+                                print("ErosDebug: immersive space opened")
                                 break
                             case .userCancelled, .error:
+                                print("ErosDebug: immersive space open failed")
                                 fallthrough
                             @unknown default:
                                 appModel.immersiveSpaceState = .closed

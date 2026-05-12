@@ -5,8 +5,9 @@ struct RenderControlSnapshot: Sendable {
     var eyeWidth: Float
     var eyeHeight: Float
     var showAdjusted: Bool
-    var planeHeightMeters: Float
-    var planeDistanceMeters: Float
+    var projectionRadiusMeters: Float
+    var videoURLString: String
+    var videoRevision: Int
 
     var rightOffsetUV: Float {
         guard eyeWidth > 0.0 else {
@@ -30,8 +31,9 @@ final class RenderControl: @unchecked Sendable {
         eyeWidth: 1024.0,
         eyeHeight: 1024.0,
         showAdjusted: true,
-        planeHeightMeters: 1.8,
-        planeDistanceMeters: 2.4
+        projectionRadiusMeters: 12.0,
+        videoURLString: "",
+        videoRevision: 0
     )
 
     func update(
@@ -39,8 +41,9 @@ final class RenderControl: @unchecked Sendable {
         eyeWidth: Float,
         eyeHeight: Float,
         showAdjusted: Bool,
-        planeHeightMeters: Float,
-        planeDistanceMeters: Float
+        projectionRadiusMeters: Float,
+        videoURLString: String,
+        videoRevision: Int
     ) {
         lock.lock()
         snapshot = RenderControlSnapshot(
@@ -48,8 +51,9 @@ final class RenderControl: @unchecked Sendable {
             eyeWidth: max(1.0, eyeWidth),
             eyeHeight: max(1.0, eyeHeight),
             showAdjusted: showAdjusted,
-            planeHeightMeters: max(0.25, planeHeightMeters),
-            planeDistanceMeters: max(0.5, planeDistanceMeters)
+            projectionRadiusMeters: max(1.0, projectionRadiusMeters),
+            videoURLString: videoURLString,
+            videoRevision: videoRevision
         )
         lock.unlock()
     }

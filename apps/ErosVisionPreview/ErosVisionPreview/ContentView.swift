@@ -1,18 +1,17 @@
 import SwiftUI
 
 struct ContentView: View {
-    @Environment(AppModel.self) private var appModel
+    @EnvironmentObject private var appModel: AppModel
 
     let renderControl: RenderControl
 
     var body: some View {
-        @Bindable var appModel = appModel
-
         VStack(alignment: .leading, spacing: 24) {
             header
+            sourcePanel(videoURL: videoURLBinding)
 
             VStack(alignment: .leading, spacing: 14) {
-                Toggle("Adjusted", isOn: $appModel.showAdjusted)
+                Toggle("Adjusted", isOn: showAdjustedBinding)
                     .toggleStyle(.switch)
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -23,26 +22,22 @@ struct ContentView: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
-                    Slider(value: Binding(
-                        get: { Double(appModel.offsetPx) },
-                        set: { appModel.offsetPx = Float($0) }
-                    ), in: appModel.offsetRange, step: 1.0)
+                    Slider(value: offsetBinding,
+                           in: appModel.offsetRange,
+                           step: 1.0)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("Distance")
+                        Text("Radius")
                         Spacer()
                         Text(
-                            "\(appModel.planeDistanceMeters, specifier: "%.1f") m"
+                            "\(appModel.projectionRadiusMeters, specifier: "%.1f") m"
                         )
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                     }
-                    Slider(value: Binding(
-                        get: { Double(appModel.planeDistanceMeters) },
-                        set: { appModel.planeDistanceMeters = Float($0) }
-                    ), in: 1.2...5.0, step: 0.1)
+                    Slider(value: radiusBinding, in: 4.0...24.0, step: 0.5)
                 }
             }
 
@@ -61,10 +56,10 @@ struct ContentView: View {
         .onChange(of: appModel.showAdjusted) {
             appModel.sync(to: renderControl)
         }
-        .onChange(of: appModel.planeDistanceMeters) {
+        .onChange(of: appModel.projectionRadiusMeters) {
             appModel.sync(to: renderControl)
         }
-        .onChange(of: appModel.planeHeightMeters) {
+        .onChange(of: appModel.videoRevision) {
             appModel.sync(to: renderControl)
         }
     }
@@ -77,24 +72,76 @@ struct ContentView: View {
 
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                 GridRow {
-                    Text("Asset").foregroundStyle(.secondary)
-                    Text(appModel.asset.hasStereoFrame ? "StereoFrame.png" :
-                         "synthetic fallback")
+                    Text("Projection").foregroundStyle(.secondary)
+                    Text("SBS 180")
                 }
                 GridRow {
                     Text("Source").foregroundStyle(.secondary)
-                    Text(appModel.asset.sourceName)
+                    Text(appModel.activeVideoURLString)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 GridRow {
-                    Text("Frame").foregroundStyle(.secondary)
-                    Text("\(appModel.asset.timeS, specifier: "%.2f") s")
+                    Text("Eye").foregroundStyle(.secondary)
+                    Text(
+                        "\(Int(appModel.eyeWidthPx)) x " +
+                        "\(Int(appModel.eyeHeightPx))"
+                    )
                         .monospacedDigit()
                 }
             }
             .font(.callout)
         }
+    }
+
+    private func sourcePanel(videoURL: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("HTTP Video")
+                .font(.headline)
+
+            HStack(spacing: 10) {
+                TextField("Video URL", text: videoURL)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+
+                Button {
+                    appModel.applyVideoURL()
+                    appModel.sync(to: renderControl)
+                } label: {
+                    Label("Load", systemImage: "arrow.clockwise")
+                }
+                .help("Reload remote video")
+            }
+        }
+    }
+
+    private var showAdjustedBinding: Binding<Bool> {
+        Binding(
+            get: { appModel.showAdjusted },
+            set: { appModel.showAdjusted = $0 }
+        )
+    }
+
+    private var offsetBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.offsetPx) },
+            set: { appModel.offsetPx = Float($0) }
+        )
+    }
+
+    private var radiusBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.projectionRadiusMeters) },
+            set: { appModel.projectionRadiusMeters = Float($0) }
+        )
+    }
+
+    private var videoURLBinding: Binding<String> {
+        Binding(
+            get: { appModel.videoURLText },
+            set: { appModel.videoURLText = $0 }
+        )
     }
 }
 
@@ -102,5 +149,5 @@ struct ContentView: View {
     let appModel = AppModel()
     let control = RenderControl()
     ContentView(renderControl: control)
-        .environment(appModel)
+        .environmentObject(appModel)
 }

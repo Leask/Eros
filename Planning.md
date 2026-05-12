@@ -768,6 +768,64 @@ Phase 0.7 的目標：
 - 讓 renderer 每幀讀取 smoothed offset 曲線或 live analyzer 控制量。
 - 在真機上記錄 original vs adjusted 的主觀可融合區間，回饋到控制器的 smoothing、max-speed、confidence gate 參數。
 
+Phase 0.7.1：HTTP SBS 180 真機播放器 MVP
+
+Phase 0.7.1 把 Phase 0.7 的主觀驗證工具從 still-frame preview 推進到真正可播放的 SBS 180 投影播放器。這一步不再把測試視頻打包進 app，而是讓 Mac 暫時啟動 HTTP server 提供視頻文件，方便快速替換片段與轉碼參數。
+
+已落地內容：
+
+- `ErosVisionPreview` 不再依賴 bundled test video；窗口中可輸入 HTTP video URL。
+- app 預設讀取 `http://192.168.1.83:8765/reports/test_01_sbs_180_8k_1m.mp4`。
+- 新增 `scripts/serve_test_media.py`，用於本地測試時提供 AVPlayer 需要的 HTTP byte-range。
+- `Info.plist` 加入本地 HTTP 測試需要的 ATS 與 local network 說明。
+- renderer 使用 `AVPlayerItemVideoOutput` 取得視頻幀，使用 `CVMetalTextureCache` 轉成 Metal texture。
+- Metal geometry 從平面 quad 換成 180 度 spherical projection mesh。
+- shader 仍然保持 per-eye SBS sampling：左眼讀左半，右眼讀右半，右眼可套用 `rightOffsetUV`。
+- UI 保留 `Adjusted`、offset slider、projection radius slider，便於真機主觀比較。
+- streaming 版本不再讀舊的 still-frame `PreviewAssets/Config.json`；初始 offset 固定為 `0px`，當前 offset 完全由 slider 手動控制。
+- 生成 1 分鐘 8K 測試片：
+  - `reports/test_01_sbs_180_8k_1m.mp4`
+  - 8192x4096，59.94fps，60.009950s，HEVC `hvc1`，約 44Mbps。
+
+目前限制：
+
+- 這還不是完整播放器：沒有 seek bar、pause/resume、文件選擇器、錯誤狀態、播放統計。
+- offset 仍是手動控制，還沒有把 analyzer / realtime ROI 控制接回播放器。
+- `AVPlayerItemVideoOutput` 能否穩定解 8K 60fps 取決於 Vision Pro 實機硬解與 HTTP throughput，需要真機長時間觀察。
+- 目前以 equirectangular SBS 180 假設做投影；如果素材是 fisheye / dome master，需要增加投影模式。
+
+下一步：
+
+- 在 Vision Pro 真機播放 1 分鐘 8K HTTP SBS 180 版本，確認不是平面小窗。
+- 加入簡單 playback telemetry：幀尺寸、是否拿到新 pixel buffer、播放時間、stalled 狀態。
+- 如果 8K 直接播放卡頓，生成 6K / 4K 對照文件，先把 projection 與 offset 主觀效果驗證清楚。
+- 把 analyzer 的 `smoothed_offset_px` 做成時間曲線，先離線讀 JSONL 按播放時間插值，再進一步做 live ROI。
+
+Phase 0.8 side track：Apple MV-HEVC / Spatial Video 對照組
+
+Apple 官方的 side-by-side to multiview HEVC 路線值得保留為對照組。它不能表達我們真正想要的「根據觀看區域動態調節局部 offset」，但它能回答另一個問題：如果同一段 SBS 內容被轉成 visionOS 原生理解的 MV-HEVC + spatial metadata，Apple 的原生 presentation treatment 能減少多少不適。
+
+已落地內容：
+
+- 新增 `tools/SBSMVHEVCConverter` Swift CLI。
+- 支持 SBS / TB / OU frame packing。
+- 支持 `--start` / `--duration` 只轉短片段。
+- 支持寫出 MV-HEVC left/right view layers。
+- 支持可選 spatial metadata：baseline、horizontal FOV、horizontal disparity adjustment、rectilinear projection。
+- 用合成 SBS 樣片驗證成功：ffprobe 能看到 `multilayer=1`、`view_ids_available=0,1`、baseline/FOV/disparity side data。
+- 對 `test_video/test_01.mp4` 原始 8192x4096 libx265 HEVC 直接走 AVAssetReader 失敗，錯誤為 `Cannot Decode`。
+- 用 ffmpeg 從同一秒真實素材縮小為 `reports/test_01_sbs_1s_2048x1024.mp4` 後，成功產生三個 MV-HEVC 對照版本：
+  - `reports/test_01_mvhevc_spatial_1s_m002.mov`
+  - `reports/test_01_mvhevc_spatial_1s.mov`
+  - `reports/test_01_mvhevc_spatial_1s_p002.mov`
+
+下一步實驗：
+
+- 把三個 `.mov` 傳到 Apple Vision Pro，用系統 Photos / Files / 原生播放器路線主觀看差異。
+- 如果 native spatial video 明顯舒服，保留「離線轉 MV-HEVC + metadata」作為高兼容輸出模式。
+- 如果 native spatial video 仍然不舒服，證明問題主要在內容局部深度/注視點，不在容器，主線繼續推進 dynamic-offset renderer。
+- 後續可以把 analyzer 的安全 offset 映射成 `horizontalDisparityAdjustment`，自動生成幾個候選 native spatial video 版本。
+
 Phase 0 MVP 暫不處理：
 
 - AVP 原生播放。

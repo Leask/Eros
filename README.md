@@ -115,25 +115,51 @@ analysis artifacts local.
 `apps/ErosVisionPreview` is a first subjective-debugging app for Apple Vision
 Pro. It uses CompositorServices + Metal instead of a normal SwiftUI video
 window, so the immersive preview can render the SBS left half to the left eye
-and the SBS right half to the right eye. The current version is intentionally a
-still-frame preview: it validates whether the measured offset is more
-comfortable before we replace the staged image with realtime video frames.
+and the SBS right half to the right eye. The current version streams an SBS 180
+test video from a temporary HTTP server on the Mac, decodes it with
+`AVPlayerItemVideoOutput`, uploads frames through `CVMetalTextureCache`, and
+renders them onto a 180-degree spherical projection mesh.
 
-Stage a local still frame from the ignored test video:
+Create the current 1-minute 8K SBS 180 test clip:
 
 ```bash
-PYTHONPATH=src python3 scripts/stage_vision_preview_asset.py \
-    test_video/test_01.mp4 \
-    apps/ErosVisionPreview/PreviewAssets \
-    --analysis reports/test_01_phase05_gradient.jsonl \
-    --layout sbs \
-    --time 55.055 \
-    --eye-width 1024
+ffmpeg -hide_banner -y \
+    -ss 55.055 \
+    -i test_video/test_01.mp4 \
+    -t 60 \
+    -an \
+    -map 0:v:0 \
+    -vf format=yuv420p \
+    -c:v hevc_videotoolbox \
+    -tag:v hvc1 \
+    -b:v 45M \
+    -maxrate 70M \
+    -bufsize 140M \
+    -movflags +faststart \
+    reports/test_01_sbs_180_8k_1m.mp4
 ```
 
-The staged `StereoFrame.png` and `Config.json` stay local under
-`apps/ErosVisionPreview/PreviewAssets/` and are ignored by git. They are copied
-into the app bundle by the Xcode build script.
+Serve repository files from the Mac while testing:
+
+```bash
+cd /Volumes/Betty/Eros
+python3 scripts/serve_test_media.py --directory . --port 8765
+```
+
+The app defaults to:
+
+```text
+http://192.168.1.83:8765/reports/test_01_sbs_180_8k_1m.mp4
+```
+
+If the Mac IP changes, update the URL field in the app window and press Load.
+Replacing the file under `reports/` is enough for the next app reload; the video
+is no longer packaged into the app bundle.
+
+The current streaming preview starts with a fixed `0px` global right-eye offset.
+The offset slider applies a manual UV correction while the immersive video is
+open. Older staged still-frame `PreviewAssets/Config.json` values are not used
+by the streaming player.
 
 Generate the Xcode project and compile:
 
@@ -162,5 +188,92 @@ For real-device debugging, open
 `apps/ErosVisionPreview/ErosVisionPreview.xcodeproj`, select the
 `ErosVisionPreview` target, choose an Apple Vision Pro device, set a development
 team if Xcode asks for signing, and run. Use the window controls to toggle
-`Adjusted` and move the offset slider while the immersive stereo preview is
-open.
+`Adjusted`, load the HTTP video URL, and move the offset slider while the
+immersive SBS 180 projection is open.
+
+Pair Apple Vision Pro with this Mac:
+
+1. Install Xcode with the visionOS SDK and sign in to Xcode with an Apple
+   Account.
+2. On Apple Vision Pro, enable Developer Mode if Xcode asks for it. For first
+   pairing, the setting may appear only after Xcode discovers the device.
+3. Put the Mac and Apple Vision Pro on the same Bonjour-compatible Wi-Fi
+   network.
+4. On Apple Vision Pro, open Settings > General > Remote Devices.
+5. In Xcode, open Window > Devices and Simulators > Devices, select the
+   discovered Apple Vision Pro, click Pair, and enter the code shown in the
+   headset.
+6. Wait until Xcode finishes device preparation. The device should then appear
+   as a run destination for the `ErosVisionPreview` scheme.
+
+Current local device probe:
+
+```bash
+xcrun devicectl list devices
+xcrun xctrace list devices
+```
+
+At the time of writing, this Mac can see the paired Apple Vision Pro hardware
+through `devicectl`; Xcode signing must still be trusted once on the headset
+before live debugging.
+
+## Apple MV-HEVC Converter Experiment
+
+`tools/SBSMVHEVCConverter` is a macOS Swift command-line experiment based on
+Apple's side-by-side to multiview HEVC path. It converts frame-packed stereo
+video into a single MV-HEVC QuickTime track with left/right view layers, and can
+add Apple spatial video metadata:
+
+```bash
+cd tools/SBSMVHEVCConverter
+swift build
+```
+
+Convert a short SBS clip:
+
+```bash
+cd /Volumes/Betty/Eros
+tools/SBSMVHEVCConverter/.build/debug/sbs-mvhevc-converter \
+    reports/test_01_sbs_1s_2048x1024.mp4 \
+    reports/test_01_mvhevc_spatial_1s.mov \
+    --layout sbs \
+    --duration 1 \
+    --spatial \
+    --baseline 64 \
+    --fov 80 \
+    --disparity-adjustment 0.0
+```
+
+Verify the result:
+
+```bash
+ffprobe -v error -select_streams v:0 \
+    -show_entries \
+    stream=codec_name,width,height,view_ids_available,view_pos_available:\
+stream_disposition=multilayer:\
+stream_side_data=baseline,horizontal_disparity_adjustment,horizontal_field_of_view,projection \
+    reports/test_01_mvhevc_spatial_1s.mov
+```
+
+The current local 8K `test_video/test_01.mp4` fails direct `AVAssetReader`
+decode with `Cannot Decode`, likely because this libx265 8192x4096 HEVC encode
+is outside the local Apple decoder path. For now, create a short downscaled SBS
+intermediate for the Apple MV-HEVC experiment:
+
+```bash
+ffmpeg -hide_banner -y \
+    -ss 55.055 \
+    -i test_video/test_01.mp4 \
+    -t 1 \
+    -an \
+    -vf scale=2048:1024 \
+    -c:v libx264 \
+    -pix_fmt yuv420p \
+    -preset veryfast \
+    reports/test_01_sbs_1s_2048x1024.mp4
+```
+
+This route is a native Apple playback control experiment, not a replacement for
+the dynamic-offset renderer yet. The useful comparison set is the same clip
+converted with `--disparity-adjustment -0.02`, `0.0`, and `0.02`, then viewed
+on Apple Vision Pro with Apple's native spatial video presentation.

@@ -27,23 +27,10 @@ targets:
         deploymentTarget: '26.0'
         sources:
             - path: ErosVisionPreview
-        resources:
-            - path: PreviewAssets
-              type: folder
-        postBuildScripts:
-            - name: Copy Preview Assets
-              basedOnDependencyAnalysis: false
-              script: |
-                  set -euo pipefail
-                  src="${SRCROOT}/PreviewAssets"
-                  dst="${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PreviewAssets"
-                  if [ -d "${src}" ]; then
-                      mkdir -p "${dst}"
-                      rsync -a --delete --exclude='.gitignore' "${src}/" "${dst}/"
-                  fi
         settings:
             base:
                 PRODUCT_BUNDLE_IDENTIFIER: dev.eros.VisionPreview
+                DEVELOPMENT_TEAM: 6NTMB7NDKC
                 INFOPLIST_FILE: ErosVisionPreview/Info.plist
                 SWIFT_OBJC_BRIDGING_HEADER: ErosVisionPreview/ShaderTypes.h
                 CODE_SIGN_STYLE: Automatic

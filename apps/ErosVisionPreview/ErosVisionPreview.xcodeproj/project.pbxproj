@@ -80,7 +80,6 @@
 			buildPhases = (
 				87722FECB8F601BEBA67DE0D /* Sources */,
 				C51B7B87A5DAD77E68AA9100 /* Resources */,
-				A78F3D953E93DBFE5E530B55 /* Copy Preview Assets */,
 			);
 			buildRules = (
 			);
@@ -103,6 +102,7 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					5BED404288F7266437F0DA9E = {
+						DevelopmentTeam = 6NTMB7NDKC;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -137,28 +137,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		A78F3D953E93DBFE5E530B55 /* Copy Preview Assets */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Copy Preview Assets";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -euo pipefail\nsrc=\"${SRCROOT}/PreviewAssets\"\ndst=\"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PreviewAssets\"\nif [ -d \"${src}\" ]; then\n    mkdir -p \"${dst}\"\n    rsync -a --delete --exclude='.gitignore' \"${src}/\" \"${dst}/\"\nfi\n";
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXSourcesBuildPhase section */
 		87722FECB8F601BEBA67DE0D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -184,6 +162,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6NTMB7NDKC;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = ErosVisionPreview/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -277,6 +256,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6NTMB7NDKC;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = ErosVisionPreview/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

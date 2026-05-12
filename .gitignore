@@ -8,6 +8,9 @@ venv/
 *.egg-info/
 dist/
 build/
+**/.build/
+xcuserdata/
+*.xcuserdatad/
 analysis.jsonl
 analysis.csv
 test_video/

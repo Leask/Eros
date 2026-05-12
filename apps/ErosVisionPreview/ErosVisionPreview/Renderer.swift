@@ -1,8 +1,10 @@
-import ARKit
-import CompositorServices
+@preconcurrency import AVFoundation
+@preconcurrency import ARKit
+@preconcurrency import CompositorServices
+import CoreVideo
 import Foundation
 import Metal
-import MetalKit
+import QuartzCore
 import simd
 
 nonisolated let alignedUniformsSize =
@@ -59,8 +61,9 @@ actor Renderer {
     let dynamicUniformBuffer: MTLBuffer
     let pipelineState: MTLRenderPipelineState
     let depthState: MTLDepthStencilState
-    let stereoTexture: MTLTexture
+    let fallbackTexture: MTLTexture
     let vertexBuffer: MTLBuffer
+    let vertexCount: Int
     let endFrameEvent: MTLSharedEvent
     let worldTracking: WorldTrackingProvider
     let layerRenderer: LayerRenderer
@@ -76,13 +79,18 @@ actor Renderer {
     var uniformBufferOffset = 0
     var uniformBufferIndex = 0
     var uniforms: UnsafeMutablePointer<Uniforms>
+    var currentStereoTexture: MTLTexture
+    var videoProvider: VideoTextureProvider?
+    var activeVideoRevision = Int.min
     var perDrawableTarget = [LayerRenderer.Drawable.Target: DrawableTarget]()
+    var loggedFirstFrame = false
 
     init(
         _ layerRenderer: LayerRenderer,
         appModel: AppModel,
         renderControl: RenderControl
     ) {
+        print("ErosDebug: renderer init begin")
         self.layerRenderer = layerRenderer
         self.device = layerRenderer.device
         self.appModel = appModel
@@ -114,23 +122,27 @@ actor Renderer {
             dynamicUniformBuffer.contents()
         ).bindMemory(to: Uniforms.self, capacity: 1)
 
-        self.vertexBuffer = Self.buildVertexBuffer(device: device)
+        let mesh = Self.buildSBS180Mesh(device: device)
+        self.vertexBuffer = mesh.buffer
+        self.vertexCount = mesh.vertexCount
         self.pipelineState = try! Self.buildRenderPipeline(
             device: device,
             layerRenderer: layerRenderer
         )
         self.depthState = Self.buildDepthStencilState(device: device)
-        self.stereoTexture = Self.loadStereoTexture(device: device)
+        let fallbackTexture = Self.loadStereoTexture(device: device)
+        self.fallbackTexture = fallbackTexture
+        self.currentStereoTexture = fallbackTexture
 
         #if !targetEnvironment(simulator)
-        residencySetDesc.initialCapacity = 4
+        residencySetDesc.initialCapacity = 5
         let residencySet = try! device.makeResidencySet(
             descriptor: residencySetDesc
         )
         residencySet.addAllocations([
             vertexBuffer,
             dynamicUniformBuffer,
-            stereoTexture,
+            fallbackTexture,
         ])
         residencySet.commit()
         self.commandQueueResidencySet = residencySet
@@ -138,6 +150,7 @@ actor Renderer {
         #endif
 
         self.worldTracking = WorldTrackingProvider()
+        print("ErosDebug: renderer init complete")
     }
 
     @MainActor
@@ -147,7 +160,9 @@ actor Renderer {
         renderControl: RenderControl,
         arSession: ARKitSession
     ) {
+        print("ErosDebug: start render loop requested")
         Task(executorPreference: RendererTaskExecutor.shared) {
+            print("ErosDebug: render task started")
             let renderer = Renderer(
                 layerRenderer,
                 appModel: appModel,
@@ -160,9 +175,11 @@ actor Renderer {
 
     private func startARSession(_ arSession: ARKitSession) async {
         do {
+            print("ErosDebug: AR session run begin")
             try await arSession.run([worldTracking])
+            print("ErosDebug: AR session run complete")
         } catch {
-            print("Failed to initialize ARSession: \(error)")
+            print("ErosDebug: AR session failed: \(error)")
         }
     }
 
@@ -194,45 +211,65 @@ actor Renderer {
         return device.makeDepthStencilState(descriptor: descriptor)!
     }
 
-    static func buildVertexBuffer(device: MTLDevice) -> MTLBuffer {
-        let vertices: [StereoVertex] = [
-            StereoVertex(position: SIMD3<Float>(-1.0, 1.0, 0.0),
-                         texCoord: SIMD2<Float>(0.0, 0.0)),
-            StereoVertex(position: SIMD3<Float>(-1.0, -1.0, 0.0),
-                         texCoord: SIMD2<Float>(0.0, 1.0)),
-            StereoVertex(position: SIMD3<Float>(1.0, -1.0, 0.0),
-                         texCoord: SIMD2<Float>(1.0, 1.0)),
-            StereoVertex(position: SIMD3<Float>(-1.0, 1.0, 0.0),
-                         texCoord: SIMD2<Float>(0.0, 0.0)),
-            StereoVertex(position: SIMD3<Float>(1.0, -1.0, 0.0),
-                         texCoord: SIMD2<Float>(1.0, 1.0)),
-            StereoVertex(position: SIMD3<Float>(1.0, 1.0, 0.0),
-                         texCoord: SIMD2<Float>(1.0, 0.0)),
-        ]
-        return device.makeBuffer(
+    struct MeshBuffer {
+        let buffer: MTLBuffer
+        let vertexCount: Int
+    }
+
+    static func buildSBS180Mesh(device: MTLDevice) -> MeshBuffer {
+        let horizontalSegments = 96
+        let verticalSegments = 48
+        let horizontalFOV = Float.pi
+        let verticalFOV = Float.pi
+        var vertices = [StereoVertex]()
+        vertices.reserveCapacity(horizontalSegments * verticalSegments * 6)
+
+        func makeVertex(_ u: Float, _ v: Float) -> StereoVertex {
+            let yaw = (u - 0.5) * horizontalFOV
+            let pitch = (0.5 - v) * verticalFOV
+            let cosPitch = cos(pitch)
+            let direction = SIMD3<Float>(
+                sin(yaw) * cosPitch,
+                sin(pitch),
+                -cos(yaw) * cosPitch
+            )
+            return StereoVertex(
+                position: direction,
+                texCoord: SIMD2<Float>(u, v)
+            )
+        }
+
+        for y in 0..<verticalSegments {
+            let v0 = Float(y) / Float(verticalSegments)
+            let v1 = Float(y + 1) / Float(verticalSegments)
+
+            for x in 0..<horizontalSegments {
+                let u0 = Float(x) / Float(horizontalSegments)
+                let u1 = Float(x + 1) / Float(horizontalSegments)
+
+                let topLeft = makeVertex(u0, v0)
+                let bottomLeft = makeVertex(u0, v1)
+                let bottomRight = makeVertex(u1, v1)
+                let topRight = makeVertex(u1, v0)
+
+                vertices.append(topLeft)
+                vertices.append(bottomLeft)
+                vertices.append(bottomRight)
+                vertices.append(topLeft)
+                vertices.append(bottomRight)
+                vertices.append(topRight)
+            }
+        }
+
+        let buffer = device.makeBuffer(
             bytes: vertices,
             length: MemoryLayout<StereoVertex>.stride * vertices.count,
             options: [.storageModeShared]
         )!
+        return MeshBuffer(buffer: buffer, vertexCount: vertices.count)
     }
 
     static func loadStereoTexture(device: MTLDevice) -> MTLTexture {
-        let loader = MTKTextureLoader(device: device)
-        let options: [MTKTextureLoader.Option: Any] = [
-            .textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
-            .textureStorageMode: NSNumber(value: MTLStorageMode.private.rawValue),
-            .SRGB: NSNumber(value: false),
-        ]
-
-        if let url = Bundle.main.url(
-            forResource: "StereoFrame",
-            withExtension: "png",
-            subdirectory: "PreviewAssets"
-        ), let texture = try? loader.newTexture(URL: url, options: options) {
-            texture.label = "ErosStereoFrame"
-            return texture
-        }
-
         return makeFallbackTexture(device: device)
     }
 
@@ -288,26 +325,49 @@ actor Renderer {
         }
     }
 
-    private func updateUniforms() {
+    private func updateUniforms() -> RenderControlSnapshot {
         let snapshot = renderControl.current()
-        let planeHeight = snapshot.planeHeightMeters
-        let planeWidth = planeHeight * snapshot.eyeAspect
-        let modelMatrix = matrix4x4Translation(
-            0.0,
-            0.0,
-            -snapshot.planeDistanceMeters
-        ) * matrix4x4Scale(planeWidth * 0.5, planeHeight * 0.5, 1.0)
+        let radius = snapshot.projectionRadiusMeters
+        let modelMatrix = matrix4x4Scale(radius, radius, radius)
 
         uniforms[0].modelMatrix = modelMatrix
         uniforms[0].rightOffsetUV = snapshot.rightOffsetUV
         uniforms[0].showAdjusted = snapshot.showAdjusted ? 1.0 : 0.0
         uniforms[0]._padding0 = 0.0
         uniforms[0]._padding1 = 0.0
+        return snapshot
+    }
+
+    private func updateVideoSource(_ snapshot: RenderControlSnapshot) {
+        guard snapshot.videoRevision != activeVideoRevision else {
+            return
+        }
+        activeVideoRevision = snapshot.videoRevision
+        videoProvider = nil
+        currentStereoTexture = fallbackTexture
+
+        guard let url = URL(string: snapshot.videoURLString) else {
+            print("ErosDebug: invalid video URL")
+            return
+        }
+        print("ErosDebug: video source update \(url.absoluteString)")
+        videoProvider = VideoTextureProvider(url: url, device: device)
+    }
+
+    private func updateVideoTexture() {
+        guard let texture = videoProvider?.currentTexture() else {
+            return
+        }
+        currentStereoTexture = texture
     }
 
     func renderFrame() {
         guard let frame = layerRenderer.queryNextFrame() else {
             return
+        }
+        if !loggedFirstFrame {
+            loggedFirstFrame = true
+            print("ErosDebug: first compositor frame \(frame.frameIndex)")
         }
         guard endFrameEvent.wait(
             untilSignaledValue: committedFrameIndex -
@@ -319,7 +379,9 @@ actor Renderer {
 
         frame.startUpdate()
         updateDynamicBufferState(frameIndex: frame.frameIndex)
-        updateUniforms()
+        let snapshot = updateUniforms()
+        updateVideoSource(snapshot)
+        updateVideoTexture()
         frame.endUpdate()
 
         guard let timing = frame.predictTiming() else {
@@ -422,6 +484,7 @@ actor Renderer {
         residencySet.addAllocations([
             drawable.colorTextures[0],
             drawable.depthTextures[0],
+            currentStereoTexture,
             drawableTarget.viewProjectionBuffer,
         ])
         residencySet.commit()
@@ -473,10 +536,14 @@ actor Renderer {
             index: BufferIndex.uniforms.rawValue
         )
         encoder.setFragmentTexture(
-            stereoTexture,
+            currentStereoTexture,
             index: TextureIndex.stereoFrame.rawValue
         )
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
+        encoder.drawPrimitives(
+            type: .triangle,
+            vertexStart: 0,
+            vertexCount: vertexCount
+        )
         encoder.endEncoding()
 
         drawable.encodePresent(commandBuffer: commandBuffer)
@@ -507,6 +574,101 @@ actor Renderer {
             autoreleasepool {
                 renderFrame()
             }
+        }
+    }
+}
+
+final class VideoTextureProvider {
+    private let player: AVPlayer
+    private let output: AVPlayerItemVideoOutput
+    private let textureCache: CVMetalTextureCache
+    private var currentCVTexture: CVMetalTexture?
+    private var currentFrameTexture: MTLTexture?
+
+    init?(url: URL, device: MTLDevice) {
+        print("ErosDebug: video provider init \(url.absoluteString)")
+        var cache: CVMetalTextureCache?
+        let cacheStatus = CVMetalTextureCacheCreate(
+            kCFAllocatorDefault,
+            nil,
+            device,
+            nil,
+            &cache
+        )
+        guard cacheStatus == kCVReturnSuccess, let cache else {
+            print("ErosDebug: video texture cache create failed")
+            return nil
+        }
+        textureCache = cache
+
+        let pixelBufferAttributes: [String: any Sendable] = [
+            kCVPixelBufferPixelFormatTypeKey as String:
+                kCVPixelFormatType_32BGRA,
+            kCVPixelBufferMetalCompatibilityKey as String: true,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [String: String](),
+        ]
+        output = AVPlayerItemVideoOutput(
+            pixelBufferAttributes: pixelBufferAttributes
+        )
+        output.suppressesPlayerRendering = true
+
+        let item = AVPlayerItem(url: url)
+        item.add(output)
+        player = AVPlayer(playerItem: item)
+        player.actionAtItemEnd = .none
+        player.automaticallyWaitsToMinimizeStalling = true
+        player.isMuted = true
+        player.play()
+    }
+
+    func currentTexture() -> MTLTexture? {
+        restartIfNeeded()
+
+        let itemTime = output.itemTime(forHostTime: CACurrentMediaTime())
+        guard output.hasNewPixelBuffer(forItemTime: itemTime),
+              let pixelBuffer = output.copyPixelBuffer(
+                  forItemTime: itemTime,
+                  itemTimeForDisplay: nil
+              ) else {
+            return currentFrameTexture
+        }
+
+        let width = CVPixelBufferGetWidth(pixelBuffer)
+        let height = CVPixelBufferGetHeight(pixelBuffer)
+        var cvTexture: CVMetalTexture?
+        let status = CVMetalTextureCacheCreateTextureFromImage(
+            kCFAllocatorDefault,
+            textureCache,
+            pixelBuffer,
+            nil,
+            .bgra8Unorm,
+            width,
+            height,
+            0,
+            &cvTexture
+        )
+        guard status == kCVReturnSuccess,
+              let cvTexture,
+              let texture = CVMetalTextureGetTexture(cvTexture) else {
+            return currentFrameTexture
+        }
+
+        currentCVTexture = cvTexture
+        currentFrameTexture = texture
+        return texture
+    }
+
+    private func restartIfNeeded() {
+        guard let item = player.currentItem,
+              item.status == .readyToPlay,
+              item.duration.isNumeric else {
+            return
+        }
+
+        let remaining = item.duration - player.currentTime()
+        if remaining.seconds <= 0.05 {
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            player.play()
         }
     }
 }

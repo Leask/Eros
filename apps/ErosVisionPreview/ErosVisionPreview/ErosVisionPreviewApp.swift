@@ -4,14 +4,14 @@ import SwiftUI
 
 @main
 struct ErosVisionPreviewApp: App {
-    @State private var appModel = AppModel()
+    @StateObject private var appModel = AppModel()
     @State private var arSession = ARKitSession()
     @State private var renderControl = RenderControl()
 
     var body: some Scene {
         WindowGroup {
             ContentView(renderControl: renderControl)
-                .environment(appModel)
+                .environmentObject(appModel)
         }
         .defaultSize(width: 500, height: 520)
 

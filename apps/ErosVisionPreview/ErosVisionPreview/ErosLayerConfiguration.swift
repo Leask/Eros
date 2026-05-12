@@ -7,22 +7,31 @@ struct ErosLayerConfiguration: CompositorLayerConfiguration {
         capabilities: LayerRenderer.Capabilities,
         configuration: inout LayerRenderer.Configuration
     ) {
-        configuration.colorFormat = capabilities.supportedColorFormats(
+        print("ErosDebug: compositor configuration begin")
+        let colorFormats = capabilities.supportedColorFormats(
             options: []
-        ).first ?? .bgra8Unorm_srgb
-        configuration.colorUsage = [.renderTarget]
-        configuration.depthFormat = capabilities.supportedDepthFormats.first ??
-            .depth32Float
-        configuration.depthUsage = [.renderTarget]
-        configuration.isFoveationEnabled = capabilities.supportsFoveation
-        configuration.generateFlippedRasterizationRateMaps = true
-
-        let layoutOptions: LayerRenderer.Capabilities.SupportedLayoutsOptions =
-            capabilities.supportsFoveation ? [.foveationEnabled] : []
-        let supportedLayouts = capabilities.supportedLayouts(
-            options: layoutOptions
         )
-        configuration.layout = supportedLayouts.contains(.layered) ?
-            .layered : (supportedLayouts.first ?? .layered)
+        configuration.colorFormat =
+            colorFormats.contains(.bgra8Unorm_srgb) ?
+            .bgra8Unorm_srgb : (colorFormats.first ?? .bgra8Unorm_srgb)
+
+        let depthFormats = capabilities.supportedDepthFormats
+        configuration.depthFormat = depthFormats.contains(.depth32Float) ?
+            .depth32Float : (depthFormats.first ?? .depth32Float)
+        configuration.isFoveationEnabled = false
+        configuration.generateFlippedRasterizationRateMaps = false
+
+        let supportedLayouts = capabilities.supportedLayouts(options: [])
+        if supportedLayouts.contains(.layered) {
+            configuration.layout = .layered
+        } else if supportedLayouts.contains(.shared) {
+            configuration.layout = .shared
+        } else {
+            configuration.layout = supportedLayouts.first ?? .dedicated
+        }
+        print(
+            "ErosDebug: compositor configuration complete " +
+            "layout=\(configuration.layout) foveation=false"
+        )
     }
 }
