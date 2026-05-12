@@ -856,17 +856,25 @@ Phase 0.9 回到自研 SBS renderer。先不做實時模型推理，而是把 5 
 - 生成測試軌道：
   - `reports/test_01_sbs_180_8k_5m_depth_v2_small_5s.jsonl`
   - 61 samples，0s 到 300s，每 5s 一筆，64x32 grid，約 594KB。
+- `ErosVisionPreview` 已接入 depth-track 播放：
+  - 新增 Depth Track URL 輸入與載入狀態。
+  - 新增 `Dynamic Depth` toggle。
+  - `Manual Trim` 保留原本 offset slider 的能力。
+  - `Depth Scale` 和 `Neutral` 用於把 relative-nearness 映射到 offset。
+  - renderer 每幀讀 AVPlayer time，對相鄰 depth samples 做時間插值。
+  - 第一版固定取 grid 中心 UV `(0.5, 0.5)`，之後再接 headset pose /
+    projection mapping。
+  - 動態 offset 經過低通濾波後與 manual trim 相加。
 
 下一步：
 
-- 在 `ErosVisionPreview` 中讀取 depth-track JSONL URL。
-- 根據播放時間插值相鄰 depth samples。
-- 先以視野中心 `(0.5, 0.5)` 取樣，再接 headset pose / projection mapping 取得真正 viewport center UV。
-- 將 relative-nearness 映射到 offset：先做保守 bounded curve，再加低通濾波與最大變化速度限制。
 - 在真機上比較三種模式：
   - fixed manual offset。
   - center-depth dynamic offset。
   - depth-track dynamic offset + manual trim。
+- 如果中心固定版有效，再把 `(0.5, 0.5)` 換成由當前頭部方向 /
+  projection mesh 反推的 viewport center UV。
+- 增加畫面內 telemetry：當前 nearness、dynamic offset、effective offset。
 
 Phase 0 MVP 暫不處理：
 

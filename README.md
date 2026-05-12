@@ -212,6 +212,20 @@ from `0s` through `300s`, with a 64x32 grid per sample. Playback can later
 sample this grid at the current viewport-center UV, interpolate between adjacent
 time samples, and feed the result into the dynamic offset controller.
 
+`ErosVisionPreview` can load the JSONL track through the Depth Track URL field.
+The first playback integration samples the center UV `(0.5, 0.5)`, interpolates
+by AVPlayer time, and computes:
+
+```text
+effective_offset_px = manual_trim_px
+    + lowpass((relative_nearness - neutral) * depth_scale_px)
+```
+
+Start with `Dynamic Depth` off, set a comfortable manual trim, then enable it
+and adjust `Depth Scale` and `Neutral` on device. The default scale is negative
+because near samples should usually push the right-eye image in the same
+direction as the existing negative manual offset correction.
+
 Generate the Xcode project and compile:
 
 ```bash

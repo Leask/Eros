@@ -82,6 +82,10 @@ actor Renderer {
     var currentStereoTexture: MTLTexture
     var videoProvider: VideoTextureProvider?
     var activeVideoRevision = Int.min
+    var activeDepthTrackRevision = Int.min
+    var smoothedDynamicOffsetPx: Float = 0.0
+    var lastDynamicUpdateTimeS: TimeInterval?
+    var lastDepthLogBucket = Int.min
     var perDrawableTarget = [LayerRenderer.Drawable.Target: DrawableTarget]()
     var loggedFirstFrame = false
 
@@ -325,17 +329,16 @@ actor Renderer {
         }
     }
 
-    private func updateUniforms() -> RenderControlSnapshot {
-        let snapshot = renderControl.current()
+    private func updateUniforms(_ snapshot: RenderControlSnapshot) {
         let radius = snapshot.projectionRadiusMeters
         let modelMatrix = matrix4x4Scale(radius, radius, radius)
+        let effectiveOffsetPx = dynamicOffsetPx(snapshot)
 
         uniforms[0].modelMatrix = modelMatrix
-        uniforms[0].rightOffsetUV = snapshot.rightOffsetUV
+        uniforms[0].rightOffsetUV = effectiveOffsetPx / snapshot.eyeWidth
         uniforms[0].showAdjusted = snapshot.showAdjusted ? 1.0 : 0.0
         uniforms[0]._padding0 = 0.0
         uniforms[0]._padding1 = 0.0
-        return snapshot
     }
 
     private func updateVideoSource(_ snapshot: RenderControlSnapshot) {
@@ -361,6 +364,53 @@ actor Renderer {
         currentStereoTexture = texture
     }
 
+    private func dynamicOffsetPx(_ snapshot: RenderControlSnapshot) -> Float {
+        if snapshot.depthTrackRevision != activeDepthTrackRevision {
+            activeDepthTrackRevision = snapshot.depthTrackRevision
+            smoothedDynamicOffsetPx = 0.0
+            lastDynamicUpdateTimeS = nil
+            lastDepthLogBucket = Int.min
+        }
+        guard snapshot.dynamicDepthEnabled,
+              let depthTrack = snapshot.depthTrack,
+              !depthTrack.isEmpty,
+              let playbackTimeS = videoProvider?.currentTimeSeconds,
+              let nearness = depthTrack.relativeNearness(
+                  at: playbackTimeS,
+                  centerX: snapshot.viewportCenterX,
+                  centerY: snapshot.viewportCenterY
+              ) else {
+            smoothedDynamicOffsetPx = 0.0
+            lastDynamicUpdateTimeS = nil
+            return snapshot.offsetPx
+        }
+
+        let targetDynamicOffsetPx = (
+            nearness - snapshot.dynamicDepthNeutral
+        ) * snapshot.dynamicDepthScalePx
+        let now = CACurrentMediaTime()
+        let previous = lastDynamicUpdateTimeS ?? now
+        let delta = max(0.0, min(0.2, now - previous))
+        lastDynamicUpdateTimeS = now
+        let alpha = Float(1.0 - exp(-delta / 0.45))
+        smoothedDynamicOffsetPx += (
+            targetDynamicOffsetPx - smoothedDynamicOffsetPx
+        ) * alpha
+
+        let bucket = Int(playbackTimeS / 5.0)
+        if bucket != lastDepthLogBucket {
+            lastDepthLogBucket = bucket
+            let effective = snapshot.offsetPx + smoothedDynamicOffsetPx
+            print(
+                "ErosDebug: depth offset t=\(playbackTimeS) " +
+                "near=\(nearness) dynamic=\(smoothedDynamicOffsetPx) " +
+                "effective=\(effective)"
+            )
+        }
+
+        return snapshot.offsetPx + smoothedDynamicOffsetPx
+    }
+
     func renderFrame() {
         guard let frame = layerRenderer.queryNextFrame() else {
             return
@@ -379,9 +429,10 @@ actor Renderer {
 
         frame.startUpdate()
         updateDynamicBufferState(frameIndex: frame.frameIndex)
-        let snapshot = updateUniforms()
+        let snapshot = renderControl.current()
         updateVideoSource(snapshot)
         updateVideoTexture()
+        updateUniforms(snapshot)
         frame.endUpdate()
 
         guard let timing = frame.predictTiming() else {
@@ -584,6 +635,15 @@ final class VideoTextureProvider {
     private let textureCache: CVMetalTextureCache
     private var currentCVTexture: CVMetalTexture?
     private var currentFrameTexture: MTLTexture?
+    private var lastItemTimeS: Double = 0.0
+
+    var currentTimeSeconds: Double {
+        let playerTime = player.currentTime().seconds
+        if playerTime.isFinite {
+            return playerTime
+        }
+        return lastItemTimeS
+    }
 
     init?(url: URL, device: MTLDevice) {
         print("ErosDebug: video provider init \(url.absoluteString)")
@@ -625,6 +685,9 @@ final class VideoTextureProvider {
         restartIfNeeded()
 
         let itemTime = output.itemTime(forHostTime: CACurrentMediaTime())
+        if itemTime.seconds.isFinite {
+            lastItemTimeS = itemTime.seconds
+        }
         guard output.hasNewPixelBuffer(forItemTime: itemTime),
               let pixelBuffer = output.copyPixelBuffer(
                   forItemTime: itemTime,

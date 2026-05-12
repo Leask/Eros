@@ -10,6 +10,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 24) {
             header
             sourcePanel(videoURL: videoURLBinding)
+            depthTrackPanel(videoURL: depthTrackURLBinding)
             projectedPlayerPanel(videoURL: projectedVideoURLBinding)
             if let activeProjectedVideoURL {
                 embeddedProjectedPlayer(url: activeProjectedVideoURL)
@@ -18,10 +19,12 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Toggle("Adjusted", isOn: showAdjustedBinding)
                     .toggleStyle(.switch)
+                Toggle("Dynamic Depth", isOn: dynamicDepthEnabledBinding)
+                    .toggleStyle(.switch)
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("Offset")
+                        Text("Manual Trim")
                         Spacer()
                         Text("\(appModel.offsetPx, specifier: "%.1f") px")
                             .monospacedDigit()
@@ -30,6 +33,40 @@ struct ContentView: View {
                     Slider(value: offsetBinding,
                            in: appModel.offsetRange,
                            step: 1.0)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Depth Scale")
+                        Spacer()
+                        Text(
+                            "\(appModel.dynamicDepthScalePx, specifier: "%.1f") px"
+                        )
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    }
+                    Slider(
+                        value: dynamicDepthScaleBinding,
+                        in: -256.0...256.0,
+                        step: 1.0
+                    )
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Neutral")
+                        Spacer()
+                        Text(
+                            "\(appModel.dynamicDepthNeutral, specifier: "%.2f")"
+                        )
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    }
+                    Slider(
+                        value: dynamicDepthNeutralBinding,
+                        in: 0.0...1.0,
+                        step: 0.01
+                    )
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -65,6 +102,18 @@ struct ContentView: View {
             appModel.sync(to: renderControl)
         }
         .onChange(of: appModel.videoRevision) {
+            appModel.sync(to: renderControl)
+        }
+        .onChange(of: appModel.depthTrackRevision) {
+            appModel.sync(to: renderControl)
+        }
+        .onChange(of: appModel.dynamicDepthEnabled) {
+            appModel.sync(to: renderControl)
+        }
+        .onChange(of: appModel.dynamicDepthScalePx) {
+            appModel.sync(to: renderControl)
+        }
+        .onChange(of: appModel.dynamicDepthNeutral) {
             appModel.sync(to: renderControl)
         }
     }
@@ -118,6 +167,35 @@ struct ContentView: View {
                 }
                 .help("Reload remote video")
             }
+        }
+    }
+
+    private func depthTrackPanel(videoURL: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Depth Track")
+                .font(.headline)
+
+            HStack(spacing: 10) {
+                TextField("Depth JSONL URL", text: videoURL)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+
+                Button {
+                    Task {
+                        await appModel.loadDepthTrack()
+                        appModel.sync(to: renderControl)
+                    }
+                } label: {
+                    Label("Load", systemImage: "waveform.path.ecg")
+                }
+                .disabled(appModel.isLoadingDepthTrack)
+                .help("Load remote depth track")
+            }
+
+            Text(appModel.depthTrackStatus)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -178,6 +256,27 @@ struct ContentView: View {
         )
     }
 
+    private var dynamicDepthEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { appModel.dynamicDepthEnabled },
+            set: { appModel.dynamicDepthEnabled = $0 }
+        )
+    }
+
+    private var dynamicDepthScaleBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.dynamicDepthScalePx) },
+            set: { appModel.dynamicDepthScalePx = Float($0) }
+        )
+    }
+
+    private var dynamicDepthNeutralBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.dynamicDepthNeutral) },
+            set: { appModel.dynamicDepthNeutral = Float($0) }
+        )
+    }
+
     private var radiusBinding: Binding<Double> {
         Binding(
             get: { Double(appModel.projectionRadiusMeters) },
@@ -189,6 +288,13 @@ struct ContentView: View {
         Binding(
             get: { appModel.videoURLText },
             set: { appModel.videoURLText = $0 }
+        )
+    }
+
+    private var depthTrackURLBinding: Binding<String> {
+        Binding(
+            get: { appModel.depthTrackURLText },
+            set: { appModel.depthTrackURLText = $0 }
         )
     }
 

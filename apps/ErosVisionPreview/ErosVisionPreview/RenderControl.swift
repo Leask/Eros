@@ -8,6 +8,13 @@ struct RenderControlSnapshot: Sendable {
     var projectionRadiusMeters: Float
     var videoURLString: String
     var videoRevision: Int
+    var dynamicDepthEnabled: Bool
+    var dynamicDepthScalePx: Float
+    var dynamicDepthNeutral: Float
+    var viewportCenterX: Float
+    var viewportCenterY: Float
+    var depthTrack: DepthTrack?
+    var depthTrackRevision: Int
 
     var rightOffsetUV: Float {
         guard eyeWidth > 0.0 else {
@@ -33,7 +40,14 @@ final class RenderControl: @unchecked Sendable {
         showAdjusted: true,
         projectionRadiusMeters: 12.0,
         videoURLString: "",
-        videoRevision: 0
+        videoRevision: 0,
+        dynamicDepthEnabled: false,
+        dynamicDepthScalePx: -96.0,
+        dynamicDepthNeutral: 0.5,
+        viewportCenterX: 0.5,
+        viewportCenterY: 0.5,
+        depthTrack: nil,
+        depthTrackRevision: 0
     )
 
     func update(
@@ -43,7 +57,14 @@ final class RenderControl: @unchecked Sendable {
         showAdjusted: Bool,
         projectionRadiusMeters: Float,
         videoURLString: String,
-        videoRevision: Int
+        videoRevision: Int,
+        dynamicDepthEnabled: Bool,
+        dynamicDepthScalePx: Float,
+        dynamicDepthNeutral: Float,
+        viewportCenterX: Float,
+        viewportCenterY: Float,
+        depthTrack: DepthTrack?,
+        depthTrackRevision: Int
     ) {
         lock.lock()
         snapshot = RenderControlSnapshot(
@@ -53,7 +74,14 @@ final class RenderControl: @unchecked Sendable {
             showAdjusted: showAdjusted,
             projectionRadiusMeters: max(1.0, projectionRadiusMeters),
             videoURLString: videoURLString,
-            videoRevision: videoRevision
+            videoRevision: videoRevision,
+            dynamicDepthEnabled: dynamicDepthEnabled,
+            dynamicDepthScalePx: dynamicDepthScalePx,
+            dynamicDepthNeutral: dynamicDepthNeutral,
+            viewportCenterX: min(1.0, max(0.0, viewportCenterX)),
+            viewportCenterY: min(1.0, max(0.0, viewportCenterY)),
+            depthTrack: depthTrack,
+            depthTrackRevision: depthTrackRevision
         )
         lock.unlock()
     }

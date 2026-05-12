@@ -14,6 +14,7 @@
 		42A71CE278E5853EA2DCBF28 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B7B69E3A8CAB7EC1D97E155 /* AppModel.swift */; };
 		44E07A21CE9409BF01E5B356 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 902B0F78A8A425D2F3E7EF45 /* Shaders.metal */; };
 		6FA31DCC7BE016F38C63EB2E /* ToggleImmersiveSpaceButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9970CAD362B9FA0B0BABAFA8 /* ToggleImmersiveSpaceButton.swift */; };
+		7D920F742FC2494DB596FFAF /* DepthTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = C85FBF1848AB24D52546557F /* DepthTrack.swift */; };
 		BA7669DAB74BCA2C2378580C /* RenderControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9FCB0C732FE0B18F1EDA1EC /* RenderControl.swift */; };
 		CB377FF2962E33FD3DC00E65 /* ErosVisionPreviewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2359A2BDF6CA05D76DED9874 /* ErosVisionPreviewApp.swift */; };
 		CE5EB1269CE1C474BDB92FCA /* PreviewAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17353589578E4C7BBB32FA4 /* PreviewAsset.swift */; };
@@ -34,6 +35,7 @@
 		A17353589578E4C7BBB32FA4 /* PreviewAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewAsset.swift; sourceTree = "<group>"; };
 		B9FCB0C732FE0B18F1EDA1EC /* RenderControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderControl.swift; sourceTree = "<group>"; };
 		BB854F134DD6098571F18F98 /* ErosVisionPreview.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ErosVisionPreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C85FBF1848AB24D52546557F /* DepthTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepthTrack.swift; sourceTree = "<group>"; };
 		E1D1AFFF2806F71BC06FEF5A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -44,6 +46,7 @@
 				8B7B69E3A8CAB7EC1D97E155 /* AppModel.swift */,
 				E1D1AFFF2806F71BC06FEF5A /* Assets.xcassets */,
 				17E30E8A18F1A458A6E89E38 /* ContentView.swift */,
+				C85FBF1848AB24D52546557F /* DepthTrack.swift */,
 				6653A3E53683D1EB7AC50639 /* ErosLayerConfiguration.swift */,
 				2359A2BDF6CA05D76DED9874 /* ErosVisionPreviewApp.swift */,
 				94EF1E00E92572D6EB1DC1C6 /* Info.plist */,
@@ -147,6 +150,7 @@
 			files = (
 				42A71CE278E5853EA2DCBF28 /* AppModel.swift in Sources */,
 				26F731F0F9FE87CCE3B5EBCE /* ContentView.swift in Sources */,
+				7D920F742FC2494DB596FFAF /* DepthTrack.swift in Sources */,
 				E0BD6E8BA48654C5F4404350 /* ErosLayerConfiguration.swift in Sources */,
 				CB377FF2962E33FD3DC00E65 /* ErosVisionPreviewApp.swift in Sources */,
 				CE5EB1269CE1C474BDB92FCA /* PreviewAsset.swift in Sources */,

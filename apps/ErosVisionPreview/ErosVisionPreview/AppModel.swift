@@ -13,6 +13,7 @@ final class AppModel: ObservableObject {
     let immersiveSpaceID = "StereoPreviewSpace"
     private let videoURLDefaultsKey = "ErosRemoteVideoURL"
     private let projectedVideoURLDefaultsKey = "ErosProjectedVideoURL"
+    private let depthTrackURLDefaultsKey = "ErosDepthTrackURL"
 
     @Published var immersiveSpaceState = ImmersiveSpaceState.closed
     @Published var offsetPx: Float = 0.0
@@ -24,17 +25,32 @@ final class AppModel: ObservableObject {
     @Published var activeVideoURLString: String
     @Published var videoRevision = 0
     @Published var projectedVideoURLText: String
+    @Published var depthTrackURLText: String
+    @Published var depthTrackStatus = "No depth track"
+    @Published var depthTrack: DepthTrack?
+    @Published var depthTrackRevision = 0
+    @Published var isLoadingDepthTrack = false
+    @Published var dynamicDepthEnabled = false
+    @Published var dynamicDepthScalePx: Float = -96.0
+    @Published var dynamicDepthNeutral: Float = 0.5
+    @Published var viewportCenterX: Float = 0.5
+    @Published var viewportCenterY: Float = 0.5
 
     init() {
         let defaultURL = "http://192.168.1.83:8765/reports/" +
             "test_01_sbs_180_8k_5m_audio.mp4"
         let defaultProjectedURL = "http://192.168.1.83:8765/reports/" +
             "test_01_apmp_half_equirect_5m_max_audio.mov"
+        let defaultDepthTrackURL = "http://192.168.1.83:8765/reports/" +
+            "test_01_sbs_180_8k_5m_depth_v2_small_5s.jsonl"
         let savedURL = UserDefaults.standard.string(
             forKey: videoURLDefaultsKey
         )
         let savedProjectedURL = UserDefaults.standard.string(
             forKey: projectedVideoURLDefaultsKey
+        )
+        let savedDepthTrackURL = UserDefaults.standard.string(
+            forKey: depthTrackURLDefaultsKey
         )
         let initialURL = Self.savedOrDefaultURL(
             savedURL,
@@ -46,9 +62,15 @@ final class AppModel: ObservableObject {
             defaultURL: defaultProjectedURL,
             replacing: ["test_01_apmp_half_equirect_60s.mov"]
         )
+        let depthTrackURL = Self.savedOrDefaultURL(
+            savedDepthTrackURL,
+            defaultURL: defaultDepthTrackURL,
+            replacing: []
+        )
         self.videoURLText = initialURL
         self.activeVideoURLString = initialURL
         self.projectedVideoURLText = projectedURL
+        self.depthTrackURLText = depthTrackURL
     }
 
     var offsetRange: ClosedRange<Double> {
@@ -64,7 +86,14 @@ final class AppModel: ObservableObject {
             showAdjusted: showAdjusted,
             projectionRadiusMeters: projectionRadiusMeters,
             videoURLString: activeVideoURLString,
-            videoRevision: videoRevision
+            videoRevision: videoRevision,
+            dynamicDepthEnabled: dynamicDepthEnabled,
+            dynamicDepthScalePx: dynamicDepthScalePx,
+            dynamicDepthNeutral: dynamicDepthNeutral,
+            viewportCenterX: viewportCenterX,
+            viewportCenterY: viewportCenterY,
+            depthTrack: depthTrack,
+            depthTrackRevision: depthTrackRevision
         )
     }
 
@@ -100,6 +129,40 @@ final class AppModel: ObservableObject {
             trimmedURL,
             forKey: projectedVideoURLDefaultsKey
         )
+    }
+
+    func loadDepthTrack() async {
+        let trimmedURL = depthTrackURLText.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        guard let url = URL(string: trimmedURL) else {
+            depthTrackStatus = "Invalid depth URL"
+            return
+        }
+
+        isLoadingDepthTrack = true
+        depthTrackStatus = "Loading depth track"
+        defer {
+            isLoadingDepthTrack = false
+        }
+
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let parsedTrack = try DepthTrack.parse(data: data)
+            depthTrackURLText = trimmedURL
+            depthTrack = parsedTrack
+            depthTrackRevision += 1
+            UserDefaults.standard.set(
+                trimmedURL,
+                forKey: depthTrackURLDefaultsKey
+            )
+            depthTrackStatus = "\(parsedTrack.samples.count) samples"
+        } catch {
+            depthTrack = nil
+            depthTrackRevision += 1
+            depthTrackStatus = "Depth load failed"
+            print("ErosDebug: depth track load failed \(error)")
+        }
     }
 
     private static func savedOrDefaultURL(
