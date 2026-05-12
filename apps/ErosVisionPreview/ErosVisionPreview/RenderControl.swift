@@ -10,11 +10,13 @@ struct RenderControlSnapshot: Sendable {
     var videoRevision: Int
     var dynamicDepthEnabled: Bool
     var dynamicDepthScalePx: Float
+    var dynamicDepthGain: Float
     var dynamicDepthNeutral: Float
     var viewportCenterX: Float
     var viewportCenterY: Float
     var depthTrack: DepthTrack?
     var depthTrackRevision: Int
+    var playbackPaused: Bool
     var seekTimeS: Double
     var seekRevision: Int
 
@@ -45,11 +47,13 @@ final class RenderControl: @unchecked Sendable {
         videoRevision: 0,
         dynamicDepthEnabled: false,
         dynamicDepthScalePx: -96.0,
+        dynamicDepthGain: 1.0,
         dynamicDepthNeutral: 0.5,
         viewportCenterX: 0.5,
         viewportCenterY: 0.5,
         depthTrack: nil,
         depthTrackRevision: 0,
+        playbackPaused: false,
         seekTimeS: 0.0,
         seekRevision: 0
     )
@@ -64,11 +68,13 @@ final class RenderControl: @unchecked Sendable {
         videoRevision: Int,
         dynamicDepthEnabled: Bool,
         dynamicDepthScalePx: Float,
+        dynamicDepthGain: Float,
         dynamicDepthNeutral: Float,
         viewportCenterX: Float,
         viewportCenterY: Float,
         depthTrack: DepthTrack?,
         depthTrackRevision: Int,
+        playbackPaused: Bool,
         seekTimeS: Double,
         seekRevision: Int
     ) {
@@ -83,11 +89,13 @@ final class RenderControl: @unchecked Sendable {
             videoRevision: videoRevision,
             dynamicDepthEnabled: dynamicDepthEnabled,
             dynamicDepthScalePx: dynamicDepthScalePx,
+            dynamicDepthGain: max(0.0, dynamicDepthGain),
             dynamicDepthNeutral: dynamicDepthNeutral,
             viewportCenterX: min(1.0, max(0.0, viewportCenterX)),
             viewportCenterY: min(1.0, max(0.0, viewportCenterY)),
             depthTrack: depthTrack,
             depthTrackRevision: depthTrackRevision,
+            playbackPaused: playbackPaused,
             seekTimeS: max(0.0, seekTimeS),
             seekRevision: seekRevision
         )

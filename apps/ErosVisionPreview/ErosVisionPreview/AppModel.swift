@@ -32,6 +32,7 @@ final class AppModel: ObservableObject {
     @Published var isLoadingDepthTrack = false
     @Published var dynamicDepthEnabled = false
     @Published var dynamicDepthScalePx: Float = -96.0
+    @Published var dynamicDepthGain: Float = 1.0
     @Published var dynamicDepthNeutral: Float = 0.5
     @Published var viewportCenterX: Float = 0.5
     @Published var viewportCenterY: Float = 0.5
@@ -40,6 +41,7 @@ final class AppModel: ObservableObject {
     @Published var centerNearness: Float?
     @Published var dynamicOffsetPx: Float = 0.0
     @Published var effectiveOffsetPx: Float = 0.0
+    @Published var playbackPaused = false
     @Published var seekTimeS: Double = 0.0
     @Published var seekRevision = 0
 
@@ -96,11 +98,13 @@ final class AppModel: ObservableObject {
             videoRevision: videoRevision,
             dynamicDepthEnabled: dynamicDepthEnabled,
             dynamicDepthScalePx: dynamicDepthScalePx,
+            dynamicDepthGain: dynamicDepthGain,
             dynamicDepthNeutral: dynamicDepthNeutral,
             viewportCenterX: viewportCenterX,
             viewportCenterY: viewportCenterY,
             depthTrack: depthTrack,
             depthTrackRevision: depthTrackRevision,
+            playbackPaused: playbackPaused,
             seekTimeS: seekTimeS,
             seekRevision: seekRevision
         )
@@ -185,6 +189,10 @@ final class AppModel: ObservableObject {
         seekTimeS = clampedTime
         playbackTimeS = clampedTime
         seekRevision += 1
+    }
+
+    func togglePlaybackPaused() {
+        playbackPaused.toggle()
     }
 
     func updatePlaybackTelemetry(

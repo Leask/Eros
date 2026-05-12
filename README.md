@@ -218,21 +218,26 @@ by AVPlayer time, and computes:
 
 ```text
 effective_offset_px = manual_trim_px
-    + lowpass((relative_nearness - neutral) * depth_scale_px)
+    + lowpass((relative_nearness - neutral) * depth_scale_px * auto_gain)
 ```
 
 Start with `Dynamic Depth` off, set a comfortable manual trim, then enable it
-and adjust `Depth Scale` and `Neutral` on device. The default scale is negative
-because near samples should usually push the right-eye image in the same
-direction as the existing negative manual offset correction.
+and adjust `Depth Scale`, `Auto Gain`, and `Neutral` on device. `Manual Trim`
+is an additive baseline offset, not the automatic coefficient. `Depth Scale`
+maps the normalized depth signal into pixels, while `Auto Gain` is a runtime
+multiplier for the automatic part only. The default scale is negative because
+near samples should usually push the right-eye image in the same direction as
+the existing negative manual offset correction.
 
 The preview app also exposes two runtime controls for subjective testing:
 
-- `Playback`: a progress slider backed by `AVPlayer.seek`, so the same scene
-  can be revisited without replacing the test asset.
+- `Playback`: a play/pause button plus a progress slider backed by
+  `AVPlayer.seek`, so the same scene can be revisited without replacing the
+  test asset. Pausing freezes AVPlayer time while the renderer and dynamic
+  depth controller continue updating against the current frame.
 - Immersive HUD: a top-of-view overlay that updates during playback with the
   effective VAC offset, manual trim, smoothed dynamic offset, center depth
-  nearness, playback time, depth scale, and neutral depth point.
+  nearness, playback time, depth scale, auto gain, and neutral depth point.
 
 Generate the Xcode project and compile:
 

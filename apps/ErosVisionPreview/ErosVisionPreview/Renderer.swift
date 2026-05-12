@@ -92,6 +92,7 @@ actor Renderer {
     var activeVideoRevision = Int.min
     var activeDepthTrackRevision = Int.min
     var activeSeekRevision = 0
+    var activePlaybackPaused: Bool?
     var smoothedDynamicOffsetPx: Float = 0.0
     var lastDynamicUpdateTimeS: TimeInterval?
     var lastDepthLogBucket = Int.min
@@ -424,6 +425,7 @@ actor Renderer {
         print("ErosDebug: video source update \(url.absoluteString)")
         videoProvider = VideoTextureProvider(url: url, device: device)
         activeSeekRevision = snapshot.seekRevision
+        activePlaybackPaused = nil
     }
 
     private func applySeek(_ snapshot: RenderControlSnapshot) {
@@ -431,9 +433,21 @@ actor Renderer {
             return
         }
         activeSeekRevision = snapshot.seekRevision
-        videoProvider?.seek(to: snapshot.seekTimeS)
+        videoProvider?.seek(
+            to: snapshot.seekTimeS,
+            paused: snapshot.playbackPaused
+        )
+        activePlaybackPaused = snapshot.playbackPaused
         smoothedDynamicOffsetPx = 0.0
         lastDynamicUpdateTimeS = nil
+    }
+
+    private func applyPlaybackState(_ snapshot: RenderControlSnapshot) {
+        guard activePlaybackPaused != snapshot.playbackPaused else {
+            return
+        }
+        activePlaybackPaused = snapshot.playbackPaused
+        videoProvider?.setPaused(snapshot.playbackPaused)
     }
 
     private func updateVideoTexture() {
@@ -475,7 +489,7 @@ actor Renderer {
 
         let targetDynamicOffsetPx = (
             nearness - snapshot.dynamicDepthNeutral
-        ) * snapshot.dynamicDepthScalePx
+        ) * snapshot.dynamicDepthScalePx * snapshot.dynamicDepthGain
         let now = CACurrentMediaTime()
         let previous = lastDynamicUpdateTimeS ?? now
         let delta = max(0.0, min(0.2, now - previous))
@@ -492,6 +506,7 @@ actor Renderer {
             print(
                 "ErosDebug: depth offset t=\(playbackTimeS) " +
                 "near=\(nearness) dynamic=\(smoothedDynamicOffsetPx) " +
+                "gain=\(snapshot.dynamicDepthGain) " +
                 "effective=\(effective)"
             )
         }
@@ -537,16 +552,18 @@ actor Renderer {
         } ?? "none"
         return String(
             format: (
-                "EROS HUD | VAC eff %.1fpx | trim %.1f | dyn %.1f | " +
-                "depth %@ | t %@/%@ | scale %.0f neutral %.2f"
+                "EROS | %@ %@/%@ | eff %.1f | trim %.1f | dyn %.1f | " +
+                "depth %@ | scale %.0f gain %.2f | neutral %.2f"
             ),
+            snapshot.playbackPaused ? "PAUSE" : "PLAY",
+            Self.formatTime(telemetry.playbackTimeS),
+            Self.formatTime(telemetry.durationS),
             telemetry.effectiveOffsetPx,
             snapshot.offsetPx,
             telemetry.dynamicOffsetPx,
             depth,
-            Self.formatTime(telemetry.playbackTimeS),
-            Self.formatTime(telemetry.durationS),
             snapshot.dynamicDepthScalePx,
+            snapshot.dynamicDepthGain,
             snapshot.dynamicDepthNeutral
         )
     }
@@ -584,6 +601,7 @@ actor Renderer {
         let snapshot = renderControl.current()
         updateVideoSource(snapshot)
         applySeek(snapshot)
+        applyPlaybackState(snapshot)
         updateVideoTexture()
         let telemetry = updateUniforms(snapshot)
         updatePlaybackTelemetry(snapshot: snapshot, telemetry: telemetry)
@@ -900,6 +918,7 @@ final class VideoTextureProvider {
     private var currentCVTexture: CVMetalTexture?
     private var currentFrameTexture: MTLTexture?
     private var lastItemTimeS: Double = 0.0
+    private var playbackPaused = false
 
     var currentTimeSeconds: Double {
         let playerTime = player.currentTime().seconds
@@ -954,6 +973,18 @@ final class VideoTextureProvider {
         player.play()
     }
 
+    func setPaused(_ paused: Bool) {
+        guard playbackPaused != paused else {
+            return
+        }
+        playbackPaused = paused
+        if paused {
+            player.pause()
+        } else {
+            player.play()
+        }
+    }
+
     func currentTexture() -> MTLTexture? {
         restartIfNeeded()
 
@@ -994,7 +1025,7 @@ final class VideoTextureProvider {
         return texture
     }
 
-    func seek(to timeS: Double) {
+    func seek(to timeS: Double, paused: Bool) {
         let seekTime = CMTime(seconds: max(0.0, timeS), preferredTimescale: 600)
         lastItemTimeS = timeS
         player.seek(
@@ -1002,10 +1033,18 @@ final class VideoTextureProvider {
             toleranceBefore: .zero,
             toleranceAfter: .zero
         )
-        player.play()
+        playbackPaused = paused
+        if paused {
+            player.pause()
+        } else {
+            player.play()
+        }
     }
 
     private func restartIfNeeded() {
+        guard !playbackPaused else {
+            return
+        }
         guard let item = player.currentItem,
               item.status == .readyToPlay,
               item.duration.isNumeric else {

@@ -57,6 +57,23 @@ struct ContentView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
+                        Text("Auto Gain")
+                        Spacer()
+                        Text(
+                            "\(appModel.dynamicDepthGain, specifier: "%.2f")x"
+                        )
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    }
+                    Slider(
+                        value: dynamicDepthGainBinding,
+                        in: 0.0...3.0,
+                        step: 0.05
+                    )
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
                         Text("Neutral")
                         Spacer()
                         Text(
@@ -116,7 +133,13 @@ struct ContentView: View {
         .onChange(of: appModel.dynamicDepthScalePx) {
             appModel.sync(to: renderControl)
         }
+        .onChange(of: appModel.dynamicDepthGain) {
+            appModel.sync(to: renderControl)
+        }
         .onChange(of: appModel.dynamicDepthNeutral) {
+            appModel.sync(to: renderControl)
+        }
+        .onChange(of: appModel.playbackPaused) {
             appModel.sync(to: renderControl)
         }
         .onChange(of: appModel.seekRevision) {
@@ -210,6 +233,17 @@ struct ContentView: View {
             HStack {
                 Text("Playback")
                     .font(.headline)
+                Button {
+                    appModel.togglePlaybackPaused()
+                    appModel.sync(to: renderControl)
+                } label: {
+                    Label(
+                        appModel.playbackPaused ? "Play" : "Pause",
+                        systemImage: appModel.playbackPaused ?
+                            "play.fill" : "pause.fill"
+                    )
+                }
+                .help(appModel.playbackPaused ? "Resume video" : "Pause video")
                 Spacer()
                 Text(playbackRangeText)
                     .monospacedDigit()
@@ -293,6 +327,13 @@ struct ContentView: View {
         Binding(
             get: { Double(appModel.dynamicDepthScalePx) },
             set: { appModel.dynamicDepthScalePx = Float($0) }
+        )
+    }
+
+    private var dynamicDepthGainBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.dynamicDepthGain) },
+            set: { appModel.dynamicDepthGain = Float($0) }
         )
     }
 

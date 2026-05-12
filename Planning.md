@@ -799,7 +799,7 @@ Phase 0.7.1 把 Phase 0.7 的主觀驗證工具從 still-frame preview 推進到
 
 目前限制：
 
-- 這還不是完整播放器：沒有 seek bar、pause/resume、文件選擇器、錯誤狀態、播放統計。
+- 這還不是完整播放器：仍沒有文件選擇器、錯誤狀態與完整播放統計。
 - offset 仍是手動控制，還沒有把 analyzer / realtime ROI 控制接回播放器。
 - `AVPlayerItemVideoOutput` 能否穩定解 8K 60fps 取決於 Vision Pro 實機硬解與 HTTP throughput，需要真機長時間觀察。
 - 目前以 equirectangular SBS 180 假設做投影；如果素材是 fisheye / dome master，需要增加投影模式。
@@ -865,11 +865,16 @@ Phase 0.9 回到自研 SBS renderer。先不做實時模型推理，而是把 5 
   - 新增 Depth Track URL 輸入與載入狀態。
   - 新增 `Dynamic Depth` toggle。
   - `Manual Trim` 保留原本 offset slider 的能力。
+  - `Manual Trim` 是固定加法基線，不是自動深度係數。
   - `Depth Scale` 和 `Neutral` 用於把 relative-nearness 映射到 offset。
+  - `Auto Gain` 作為自動深度 offset 的運行時倍率，只影響動態部分。
   - renderer 每幀讀 AVPlayer time，對相鄰 depth samples 做時間插值。
   - 第一版固定取 grid 中心 UV `(0.5, 0.5)`，之後再接 headset pose /
     projection mapping。
   - 動態 offset 經過低通濾波後與 manual trim 相加。
+  - 播放控制支持 progress seek 與 pause/resume。暫停後 AVPlayer time 停在
+    當前畫面，但 renderer / HUD / dynamic depth controller 仍持續刷新，
+    方便在同一個畫面上研究係數效果。
 
 下一步：
 
