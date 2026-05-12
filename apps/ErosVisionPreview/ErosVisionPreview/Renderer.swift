@@ -263,24 +263,17 @@ actor Renderer {
     }
 
     static func buildHUDMesh(device: MTLDevice) -> MeshBuffer {
-        let x0: Float = -0.92
-        let x1: Float = 0.92
-        let y0: Float = 0.48
-        let y1: Float = 0.68
-        let vertices = [
-            HUDVertex(position: SIMD2<Float>(x0, y1), texCoord: [0.0, 0.0]),
-            HUDVertex(position: SIMD2<Float>(x0, y0), texCoord: [0.0, 1.0]),
-            HUDVertex(position: SIMD2<Float>(x1, y0), texCoord: [1.0, 1.0]),
-            HUDVertex(position: SIMD2<Float>(x0, y1), texCoord: [0.0, 0.0]),
-            HUDVertex(position: SIMD2<Float>(x1, y0), texCoord: [1.0, 1.0]),
-            HUDVertex(position: SIMD2<Float>(x1, y1), texCoord: [1.0, 0.0]),
-        ]
+        let vertexCount = 6
+        let vertices = [HUDVertex](
+            repeating: HUDVertex(position: .zero, texCoord: .zero),
+            count: vertexCount * maxBuffersInFlight
+        )
         let buffer = device.makeBuffer(
             bytes: vertices,
             length: MemoryLayout<HUDVertex>.stride * vertices.count,
             options: [.storageModeShared]
         )!
-        return MeshBuffer(buffer: buffer, vertexCount: vertices.count)
+        return MeshBuffer(buffer: buffer, vertexCount: vertexCount)
     }
 
     static func buildSBS180Mesh(device: MTLDevice) -> MeshBuffer {
@@ -757,7 +750,11 @@ actor Renderer {
             vertexStart: 0,
             vertexCount: vertexCount
         )
-        renderHUD(encoder: encoder, drawable: drawable)
+        renderHUD(
+            encoder: encoder,
+            drawable: drawable,
+            drawableTarget: drawableTarget
+        )
         encoder.endEncoding()
 
         drawable.encodePresent(commandBuffer: commandBuffer)
@@ -765,8 +762,10 @@ actor Renderer {
 
     private func renderHUD(
         encoder: MTLRenderCommandEncoder,
-        drawable: LayerRenderer.Drawable
+        drawable: LayerRenderer.Drawable,
+        drawableTarget: DrawableTarget
     ) {
+        let hudOffset = updateHUDVertices(drawable: drawable)
         encoder.setRenderPipelineState(hudPipelineState)
         encoder.setDepthStencilState(nil)
         encoder.setViewports(drawable.views.map { $0.textureMap.viewport })
@@ -784,8 +783,13 @@ actor Renderer {
         }
         encoder.setVertexBuffer(
             hudVertexBuffer,
-            offset: 0,
+            offset: hudOffset,
             index: hudVertexBufferIndex
+        )
+        encoder.setVertexBuffer(
+            drawableTarget.viewProjectionBuffer,
+            offset: drawableTarget.viewProjectionBufferOffset,
+            index: BufferIndex.viewProjection.rawValue
         )
         encoder.setFragmentTexture(
             hudTextureProvider.texture,
@@ -796,6 +800,68 @@ actor Renderer {
             vertexStart: 0,
             vertexCount: hudVertexCount
         )
+    }
+
+    private func updateHUDVertices(
+        drawable: LayerRenderer.Drawable
+    ) -> Int {
+        let anchorTransform =
+            drawable.deviceAnchor?.originFromAnchorTransform ??
+            matrix_identity_float4x4
+        let origin = SIMD3<Float>(
+            anchorTransform.columns.3.x,
+            anchorTransform.columns.3.y,
+            anchorTransform.columns.3.z
+        )
+        let right = simd_normalize(
+            SIMD3<Float>(
+                anchorTransform.columns.0.x,
+                anchorTransform.columns.0.y,
+                anchorTransform.columns.0.z
+            )
+        )
+        let up = simd_normalize(
+            SIMD3<Float>(
+                anchorTransform.columns.1.x,
+                anchorTransform.columns.1.y,
+                anchorTransform.columns.1.z
+            )
+        )
+        let forward = -simd_normalize(
+            SIMD3<Float>(
+                anchorTransform.columns.2.x,
+                anchorTransform.columns.2.y,
+                anchorTransform.columns.2.z
+            )
+        )
+
+        let center = origin + forward * 2.2 + up * 0.28
+        let halfWidth: Float = 1.25
+        let halfHeight: Float = 0.13
+        let topLeft = center - right * halfWidth + up * halfHeight
+        let bottomLeft = center - right * halfWidth - up * halfHeight
+        let bottomRight = center + right * halfWidth - up * halfHeight
+        let topRight = center + right * halfWidth + up * halfHeight
+
+        let vertices = [
+            HUDVertex(position: topLeft, texCoord: [0.0, 1.0]),
+            HUDVertex(position: bottomLeft, texCoord: [0.0, 0.0]),
+            HUDVertex(position: bottomRight, texCoord: [1.0, 0.0]),
+            HUDVertex(position: topLeft, texCoord: [0.0, 1.0]),
+            HUDVertex(position: bottomRight, texCoord: [1.0, 0.0]),
+            HUDVertex(position: topRight, texCoord: [1.0, 1.0]),
+        ]
+        let byteCount = MemoryLayout<HUDVertex>.stride * vertices.count
+        let offset = byteCount * uniformBufferIndex
+        vertices.withUnsafeBytes { bytes in
+            guard let baseAddress = bytes.baseAddress else {
+                return
+            }
+            hudVertexBuffer.contents()
+                .advanced(by: offset)
+                .copyMemory(from: baseAddress, byteCount: byteCount)
+        }
+        return offset
     }
 
     func renderLoop() {

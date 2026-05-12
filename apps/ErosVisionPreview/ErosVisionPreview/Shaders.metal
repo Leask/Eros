@@ -67,12 +67,15 @@ fragment float4 stereoFragmentShader(
 vertex HUDVertexOut hudVertexShader(
     uint vertexID [[vertex_id]],
     ushort ampID [[amplification_id]],
-    constant HUDVertex *vertices [[buffer(BufferIndexHUDVertices)]]
+    constant HUDVertex *vertices [[buffer(BufferIndexHUDVertices)]],
+    constant ViewProjectionArray &viewProjectionArray
+        [[buffer(BufferIndexViewProjection)]]
 ) {
     HUDVertex hudVertex = vertices[vertexID];
 
     HUDVertexOut out;
-    out.position = float4(hudVertex.position, 0.5, 1.0);
+    out.position = viewProjectionArray.viewProjectionMatrix[ampID] *
+        float4(hudVertex.position, 1.0);
     out.texCoord = hudVertex.texCoord;
     return out;
 }

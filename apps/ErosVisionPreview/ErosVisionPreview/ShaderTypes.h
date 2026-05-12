@@ -33,7 +33,7 @@ typedef struct
 
 typedef struct
 {
-    vector_float2 position;
+    vector_float3 position;
     vector_float2 texCoord;
 } HUDVertex;
 
