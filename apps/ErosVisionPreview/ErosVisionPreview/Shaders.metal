@@ -72,7 +72,7 @@ vertex HUDVertexOut hudVertexShader(
     HUDVertex hudVertex = vertices[vertexID];
 
     HUDVertexOut out;
-    out.position = float4(hudVertex.position, 0.0, 1.0);
+    out.position = float4(hudVertex.position, 0.5, 1.0);
     out.texCoord = hudVertex.texCoord;
     return out;
 }

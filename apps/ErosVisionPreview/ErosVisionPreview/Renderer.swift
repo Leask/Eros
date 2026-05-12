@@ -247,15 +247,6 @@ actor Renderer {
         pipelineDescriptor.maxVertexAmplificationCount =
             layerRenderer.properties.viewCount
 
-        let attachment = pipelineDescriptor.colorAttachments[0]!
-        attachment.isBlendingEnabled = true
-        attachment.rgbBlendOperation = .add
-        attachment.alphaBlendOperation = .add
-        attachment.sourceRGBBlendFactor = .sourceAlpha
-        attachment.sourceAlphaBlendFactor = .sourceAlpha
-        attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
-        attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-
         return try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
     }
 
@@ -272,10 +263,10 @@ actor Renderer {
     }
 
     static func buildHUDMesh(device: MTLDevice) -> MeshBuffer {
-        let x0: Float = -0.78
-        let x1: Float = 0.78
-        let y0: Float = 0.76
-        let y1: Float = 0.96
+        let x0: Float = -0.92
+        let x1: Float = 0.92
+        let y0: Float = 0.48
+        let y1: Float = 0.68
         let vertices = [
             HUDVertex(position: SIMD2<Float>(x0, y1), texCoord: [0.0, 0.0]),
             HUDVertex(position: SIMD2<Float>(x0, y0), texCoord: [0.0, 1.0]),
@@ -553,7 +544,7 @@ actor Renderer {
         } ?? "none"
         return String(
             format: (
-                "VAC eff %.1fpx | trim %.1f | dyn %.1f | " +
+                "EROS HUD | VAC eff %.1fpx | trim %.1f | dyn %.1f | " +
                 "depth %@ | t %@/%@ | scale %.0f neutral %.2f"
             ),
             telemetry.effectiveOffsetPx,
@@ -778,6 +769,19 @@ actor Renderer {
     ) {
         encoder.setRenderPipelineState(hudPipelineState)
         encoder.setDepthStencilState(nil)
+        encoder.setViewports(drawable.views.map { $0.textureMap.viewport })
+        if drawable.views.count > 1 {
+            var mappings = (0..<drawable.views.count).map {
+                MTLVertexAmplificationViewMapping(
+                    viewportArrayIndexOffset: UInt32($0),
+                    renderTargetArrayIndexOffset: UInt32($0)
+                )
+            }
+            encoder.setVertexAmplificationCount(
+                drawable.views.count,
+                viewMappings: &mappings
+            )
+        }
         encoder.setVertexBuffer(
             hudVertexBuffer,
             offset: 0,
@@ -967,7 +971,7 @@ final class HUDTextureProvider {
         descriptor.storageMode = .shared
         texture = device.makeTexture(descriptor: descriptor)!
         texture.label = "ErosHUDTexture"
-        update(text: "VAC eff 0.0px | trim 0.0 | dyn 0.0 | depth none")
+        update(text: "EROS HUD | VAC eff 0.0px | trim 0.0 | dyn 0.0 | depth none")
     }
 
     func update(text: String) {
@@ -994,14 +998,14 @@ final class HUDTextureProvider {
 
             context.translateBy(x: 0.0, y: CGFloat(height))
             context.scaleBy(x: 1.0, y: -1.0)
-            context.setFillColor(
-                CGColor(red: 0.0, green: 0.0, blue: 0.0, alpha: 0.62)
-            )
             let background = CGRect(
                 x: 0.0,
                 y: 0.0,
                 width: CGFloat(width),
                 height: CGFloat(height)
+            )
+            context.setFillColor(
+                CGColor(red: 0.01, green: 0.015, blue: 0.025, alpha: 1.0)
             )
             context.addPath(
                 CGPath(
@@ -1012,11 +1016,22 @@ final class HUDTextureProvider {
                 )
             )
             context.fillPath()
+            context.setFillColor(
+                CGColor(red: 0.25, green: 0.82, blue: 1.0, alpha: 1.0)
+            )
+            context.fill(
+                CGRect(
+                    x: 0.0,
+                    y: 0.0,
+                    width: CGFloat(width),
+                    height: 10.0
+                )
+            )
 
-            let font = CTFontCreateWithName("Menlo" as CFString, 32.0, nil)
+            let font = CTFontCreateWithName("Menlo" as CFString, 40.0, nil)
             let color = CGColor(
-                red: 0.92,
-                green: 0.96,
+                red: 0.94,
+                green: 0.98,
                 blue: 1.0,
                 alpha: 1.0
             )
@@ -1029,7 +1044,7 @@ final class HUDTextureProvider {
                 NSAttributedString(string: text, attributes: attributes)
             )
             context.textMatrix = .identity
-            context.textPosition = CGPoint(x: 28.0, y: 92.0)
+            context.textPosition = CGPoint(x: 32.0, y: 98.0)
             CTLineDraw(line, context)
         }
 
