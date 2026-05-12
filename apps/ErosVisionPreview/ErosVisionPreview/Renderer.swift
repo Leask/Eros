@@ -617,7 +617,7 @@ final class VideoTextureProvider {
         player = AVPlayer(playerItem: item)
         player.actionAtItemEnd = .none
         player.automaticallyWaitsToMinimizeStalling = true
-        player.isMuted = true
+        player.isMuted = false
         player.play()
     }
 

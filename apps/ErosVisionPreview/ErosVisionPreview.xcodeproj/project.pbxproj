@@ -10,6 +10,7 @@
 		18F83E94D3177415AE746EDE /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333B38013C8B11A95CCF4957 /* Renderer.swift */; };
 		26F731F0F9FE87CCE3B5EBCE /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17E30E8A18F1A458A6E89E38 /* ContentView.swift */; };
 		3372EF9E571C82A3391C2B2D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E1D1AFFF2806F71BC06FEF5A /* Assets.xcassets */; };
+		3CA05092756A3373C72A1212 /* SystemProjectedPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 388A7CD448A35D7BB75CB1AA /* SystemProjectedPlayerView.swift */; };
 		42A71CE278E5853EA2DCBF28 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B7B69E3A8CAB7EC1D97E155 /* AppModel.swift */; };
 		44E07A21CE9409BF01E5B356 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 902B0F78A8A425D2F3E7EF45 /* Shaders.metal */; };
 		6FA31DCC7BE016F38C63EB2E /* ToggleImmersiveSpaceButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9970CAD362B9FA0B0BABAFA8 /* ToggleImmersiveSpaceButton.swift */; };
@@ -24,6 +25,7 @@
 		17E30E8A18F1A458A6E89E38 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		2359A2BDF6CA05D76DED9874 /* ErosVisionPreviewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErosVisionPreviewApp.swift; sourceTree = "<group>"; };
 		333B38013C8B11A95CCF4957 /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
+		388A7CD448A35D7BB75CB1AA /* SystemProjectedPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemProjectedPlayerView.swift; sourceTree = "<group>"; };
 		6653A3E53683D1EB7AC50639 /* ErosLayerConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErosLayerConfiguration.swift; sourceTree = "<group>"; };
 		8B7B69E3A8CAB7EC1D97E155 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		902B0F78A8A425D2F3E7EF45 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
@@ -50,6 +52,7 @@
 				333B38013C8B11A95CCF4957 /* Renderer.swift */,
 				902B0F78A8A425D2F3E7EF45 /* Shaders.metal */,
 				0C5E2444D808AEC0AB3C414F /* ShaderTypes.h */,
+				388A7CD448A35D7BB75CB1AA /* SystemProjectedPlayerView.swift */,
 				9970CAD362B9FA0B0BABAFA8 /* ToggleImmersiveSpaceButton.swift */,
 			);
 			path = ErosVisionPreview;
@@ -150,6 +153,7 @@
 				BA7669DAB74BCA2C2378580C /* RenderControl.swift in Sources */,
 				18F83E94D3177415AE746EDE /* Renderer.swift in Sources */,
 				44E07A21CE9409BF01E5B356 /* Shaders.metal in Sources */,
+				3CA05092756A3373C72A1212 /* SystemProjectedPlayerView.swift in Sources */,
 				6FA31DCC7BE016F38C63EB2E /* ToggleImmersiveSpaceButton.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

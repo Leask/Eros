@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var appModel: AppModel
+    @State private var activeProjectedVideoURL: URL?
 
     let renderControl: RenderControl
 
@@ -9,6 +10,10 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 24) {
             header
             sourcePanel(videoURL: videoURLBinding)
+            projectedPlayerPanel(videoURL: projectedVideoURLBinding)
+            if let activeProjectedVideoURL {
+                embeddedProjectedPlayer(url: activeProjectedVideoURL)
+            }
 
             VStack(alignment: .leading, spacing: 14) {
                 Toggle("Adjusted", isOn: showAdjustedBinding)
@@ -96,7 +101,7 @@ struct ContentView: View {
 
     private func sourcePanel(videoURL: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("HTTP Video")
+            Text("SBS 180 Renderer")
                 .font(.headline)
 
             HStack(spacing: 10) {
@@ -113,6 +118,49 @@ struct ContentView: View {
                 }
                 .help("Reload remote video")
             }
+        }
+    }
+
+    private func projectedPlayerPanel(videoURL: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("AVKit Projected Player")
+                .font(.headline)
+
+            HStack(spacing: 10) {
+                TextField("APMP video URL", text: videoURL)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+
+                Button {
+                    print("ErosDebug: AVKit play tapped")
+                    appModel.saveProjectedVideoURL()
+                    activeProjectedVideoURL = appModel.projectedVideoURL
+                } label: {
+                    Label("Play", systemImage: "play.rectangle")
+                }
+                .help("Open with AVKit system player")
+            }
+        }
+    }
+
+    private func embeddedProjectedPlayer(url: URL) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("System Player")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    activeProjectedVideoURL = nil
+                } label: {
+                    Label("Close", systemImage: "xmark.circle")
+                }
+                .help("Close AVKit player")
+            }
+
+            SystemProjectedPlayerView(url: url)
+                .frame(height: 280)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
 
@@ -141,6 +189,13 @@ struct ContentView: View {
         Binding(
             get: { appModel.videoURLText },
             set: { appModel.videoURLText = $0 }
+        )
+    }
+
+    private var projectedVideoURLBinding: Binding<String> {
+        Binding(
+            get: { appModel.projectedVideoURLText },
+            set: { appModel.projectedVideoURLText = $0 }
         )
     }
 }

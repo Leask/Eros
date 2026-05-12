@@ -775,7 +775,7 @@ Phase 0.7.1 把 Phase 0.7 的主觀驗證工具從 still-frame preview 推進到
 已落地內容：
 
 - `ErosVisionPreview` 不再依賴 bundled test video；窗口中可輸入 HTTP video URL。
-- app 預設讀取 `http://192.168.1.83:8765/reports/test_01_sbs_180_8k_1m.mp4`。
+- app 預設讀取 `http://192.168.1.83:8765/reports/test_01_sbs_180_8k_5m_audio.mp4`。
 - 新增 `scripts/serve_test_media.py`，用於本地測試時提供 AVPlayer 需要的 HTTP byte-range。
 - `Info.plist` 加入本地 HTTP 測試需要的 ATS 與 local network 說明。
 - renderer 使用 `AVPlayerItemVideoOutput` 取得視頻幀，使用 `CVMetalTextureCache` 轉成 Metal texture。
@@ -783,9 +783,14 @@ Phase 0.7.1 把 Phase 0.7 的主觀驗證工具從 still-frame preview 推進到
 - shader 仍然保持 per-eye SBS sampling：左眼讀左半，右眼讀右半，右眼可套用 `rightOffsetUV`。
 - UI 保留 `Adjusted`、offset slider、projection radius slider，便於真機主觀比較。
 - streaming 版本不再讀舊的 still-frame `PreviewAssets/Config.json`；初始 offset 固定為 `0px`，當前 offset 完全由 slider 手動控制。
-- 生成 1 分鐘 8K 測試片：
-  - `reports/test_01_sbs_180_8k_1m.mp4`
-  - 8192x4096，59.94fps，60.009950s，HEVC `hvc1`，約 44Mbps。
+- 生成 5 分鐘 8K 有聲測試片：
+  - `reports/test_01_sbs_180_8k_5m_audio.mp4`
+  - 8192x4096，59.94fps，300s，HEVC `hvc1`，目標約 90Mbps，AAC stereo。
+- 生成 AVKit projected / immersive 對照版本：
+  - `reports/test_01_apmp_half_equirect_5m_max_audio.mov`
+  - APMP/MV-HEVC，HalfEquirectangular + SideBySide，AAC stereo。
+- 當前 MVP 放棄 `--multiPass`；5 分鐘 8K multipass 多次在 CoreMedia
+  處理階段被系統 kill。質量目標保持 8K MV-HEVC preset，而不是回退解析度。
 
 目前限制：
 
@@ -796,7 +801,7 @@ Phase 0.7.1 把 Phase 0.7 的主觀驗證工具從 still-frame preview 推進到
 
 下一步：
 
-- 在 Vision Pro 真機播放 1 分鐘 8K HTTP SBS 180 版本，確認不是平面小窗。
+- 在 Vision Pro 真機播放 5 分鐘 8K HTTP SBS 180 版本，確認不是平面小窗。
 - 加入簡單 playback telemetry：幀尺寸、是否拿到新 pixel buffer、播放時間、stalled 狀態。
 - 如果 8K 直接播放卡頓，生成 6K / 4K 對照文件，先把 projection 與 offset 主觀效果驗證清楚。
 - 把 analyzer 的 `smoothed_offset_px` 做成時間曲線，先離線讀 JSONL 按播放時間插值，再進一步做 live ROI。

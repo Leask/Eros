@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
 
     let immersiveSpaceID = "StereoPreviewSpace"
     private let videoURLDefaultsKey = "ErosRemoteVideoURL"
+    private let projectedVideoURLDefaultsKey = "ErosProjectedVideoURL"
 
     @Published var immersiveSpaceState = ImmersiveSpaceState.closed
     @Published var offsetPx: Float = 0.0
@@ -22,16 +23,32 @@ final class AppModel: ObservableObject {
     @Published var videoURLText: String
     @Published var activeVideoURLString: String
     @Published var videoRevision = 0
+    @Published var projectedVideoURLText: String
 
     init() {
         let defaultURL = "http://192.168.1.83:8765/reports/" +
-            "test_01_sbs_180_8k_1m.mp4"
+            "test_01_sbs_180_8k_5m_audio.mp4"
+        let defaultProjectedURL = "http://192.168.1.83:8765/reports/" +
+            "test_01_apmp_half_equirect_5m_max_audio.mov"
         let savedURL = UserDefaults.standard.string(
             forKey: videoURLDefaultsKey
         )
-        let initialURL = savedURL?.isEmpty == false ? savedURL! : defaultURL
+        let savedProjectedURL = UserDefaults.standard.string(
+            forKey: projectedVideoURLDefaultsKey
+        )
+        let initialURL = Self.savedOrDefaultURL(
+            savedURL,
+            defaultURL: defaultURL,
+            replacing: ["test_01_sbs_180_8k_1m.mp4"]
+        )
+        let projectedURL = Self.savedOrDefaultURL(
+            savedProjectedURL,
+            defaultURL: defaultProjectedURL,
+            replacing: ["test_01_apmp_half_equirect_60s.mov"]
+        )
         self.videoURLText = initialURL
         self.activeVideoURLString = initialURL
+        self.projectedVideoURLText = projectedURL
     }
 
     var offsetRange: ClosedRange<Double> {
@@ -61,5 +78,41 @@ final class AppModel: ObservableObject {
         activeVideoURLString = trimmedURL
         UserDefaults.standard.set(trimmedURL, forKey: videoURLDefaultsKey)
         videoRevision += 1
+    }
+
+    var projectedVideoURL: URL? {
+        URL(
+            string: projectedVideoURLText.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+        )
+    }
+
+    func saveProjectedVideoURL() {
+        let trimmedURL = projectedVideoURLText.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        guard URL(string: trimmedURL) != nil else {
+            return
+        }
+        projectedVideoURLText = trimmedURL
+        UserDefaults.standard.set(
+            trimmedURL,
+            forKey: projectedVideoURLDefaultsKey
+        )
+    }
+
+    private static func savedOrDefaultURL(
+        _ savedURL: String?,
+        defaultURL: String,
+        replacing oldFileNames: [String]
+    ) -> String {
+        guard let savedURL, !savedURL.isEmpty else {
+            return defaultURL
+        }
+        if oldFileNames.contains(where: savedURL.contains) {
+            return defaultURL
+        }
+        return savedURL
     }
 }

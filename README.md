@@ -120,24 +120,47 @@ test video from a temporary HTTP server on the Mac, decodes it with
 `AVPlayerItemVideoOutput`, uploads frames through `CVMetalTextureCache`, and
 renders them onto a 180-degree spherical projection mesh.
 
-Create the current 1-minute 8K SBS 180 test clip:
+Create the current 5-minute high-quality 8K SBS 180 test clip with audio:
 
 ```bash
 ffmpeg -hide_banner -y \
     -ss 55.055 \
     -i test_video/test_01.mp4 \
-    -t 60 \
-    -an \
+    -t 300 \
     -map 0:v:0 \
+    -map 0:a:0 \
     -vf format=yuv420p \
     -c:v hevc_videotoolbox \
+    -profile:v main \
+    -spatial_aq 1 \
     -tag:v hvc1 \
-    -b:v 45M \
-    -maxrate 70M \
-    -bufsize 140M \
+    -b:v 90M \
+    -maxrate 130M \
+    -bufsize 260M \
+    -c:a copy \
     -movflags +faststart \
-    reports/test_01_sbs_180_8k_1m.mp4
+    reports/test_01_sbs_180_8k_5m_audio.mp4
 ```
+
+Convert that SBS clip into Apple projected media for AVKit immersive playback:
+
+```bash
+avconvert \
+    --source reports/test_01_sbs_180_8k_5m_audio.mp4 \
+    --output reports/test_01_apmp_half_equirect_5m_max_audio.mov \
+    --preset PresetMVHEVC7680x7680 \
+    --sourceProjection HalfEquirectangular \
+    --sourceViewPacking SideBySide \
+    --duration 300 \
+    --replace \
+    --progress \
+    --verbose
+```
+
+Keep this conversion single-pass for the current MVP. A 60-second multipass
+probe can complete, but the 5-minute 8K job has repeatedly been killed by the
+system during CoreMedia processing. The preserved quality target is the 8K
+MV-HEVC preset, not `--multiPass`.
 
 Serve repository files from the Mac while testing:
 
@@ -149,7 +172,8 @@ python3 scripts/serve_test_media.py --directory . --port 8765
 The app defaults to:
 
 ```text
-http://192.168.1.83:8765/reports/test_01_sbs_180_8k_1m.mp4
+http://192.168.1.83:8765/reports/test_01_sbs_180_8k_5m_audio.mp4
+http://192.168.1.83:8765/reports/test_01_apmp_half_equirect_5m_max_audio.mov
 ```
 
 If the Mac IP changes, update the URL field in the app window and press Load.
