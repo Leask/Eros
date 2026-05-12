@@ -16,11 +16,13 @@ typedef NS_ENUM(EnumBackingType, BufferIndex)
     BufferIndexVertices       = 0,
     BufferIndexUniforms       = 1,
     BufferIndexViewProjection = 2,
+    BufferIndexHUDVertices    = 3,
 };
 
 typedef NS_ENUM(EnumBackingType, TextureIndex)
 {
     TextureIndexStereoFrame   = 0,
+    TextureIndexHUD           = 1,
 };
 
 typedef struct
@@ -28,6 +30,12 @@ typedef struct
     vector_float3 position;
     vector_float2 texCoord;
 } StereoVertex;
+
+typedef struct
+{
+    vector_float2 position;
+    vector_float2 texCoord;
+} HUDVertex;
 
 typedef struct
 {

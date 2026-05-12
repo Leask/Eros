@@ -11,6 +11,11 @@ struct VertexOut {
     uint eyeIndex [[flat]];
 };
 
+struct HUDVertexOut {
+    float4 position [[position]];
+    float2 texCoord;
+};
+
 vertex VertexOut stereoVertexShader(
     uint vertexID [[vertex_id]],
     ushort ampID [[amplification_id]],
@@ -57,4 +62,31 @@ fragment float4 stereoFragmentShader(
         eyeUV.x * 0.5 : 0.5 + eyeUV.x * 0.5;
 
     return stereoFrame.sample(textureSampler, packedUV);
+}
+
+vertex HUDVertexOut hudVertexShader(
+    uint vertexID [[vertex_id]],
+    ushort ampID [[amplification_id]],
+    constant HUDVertex *vertices [[buffer(BufferIndexHUDVertices)]]
+) {
+    HUDVertex hudVertex = vertices[vertexID];
+
+    HUDVertexOut out;
+    out.position = float4(hudVertex.position, 0.0, 1.0);
+    out.texCoord = hudVertex.texCoord;
+    return out;
+}
+
+fragment float4 hudFragmentShader(
+    HUDVertexOut in [[stage_in]],
+    texture2d<float> hudTexture [[texture(TextureIndexHUD)]]
+) {
+    constexpr sampler textureSampler(
+        mip_filter::linear,
+        mag_filter::linear,
+        min_filter::linear,
+        address::clamp_to_zero
+    );
+
+    return hudTexture.sample(textureSampler, in.texCoord);
 }

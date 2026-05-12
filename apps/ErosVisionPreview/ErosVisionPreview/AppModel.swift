@@ -35,6 +35,13 @@ final class AppModel: ObservableObject {
     @Published var dynamicDepthNeutral: Float = 0.5
     @Published var viewportCenterX: Float = 0.5
     @Published var viewportCenterY: Float = 0.5
+    @Published var playbackTimeS: Double = 0.0
+    @Published var playbackDurationS: Double = 0.0
+    @Published var centerNearness: Float?
+    @Published var dynamicOffsetPx: Float = 0.0
+    @Published var effectiveOffsetPx: Float = 0.0
+    @Published var seekTimeS: Double = 0.0
+    @Published var seekRevision = 0
 
     init() {
         let defaultURL = "http://192.168.1.83:8765/reports/" +
@@ -93,7 +100,9 @@ final class AppModel: ObservableObject {
             viewportCenterX: viewportCenterX,
             viewportCenterY: viewportCenterY,
             depthTrack: depthTrack,
-            depthTrackRevision: depthTrackRevision
+            depthTrackRevision: depthTrackRevision,
+            seekTimeS: seekTimeS,
+            seekRevision: seekRevision
         )
     }
 
@@ -163,6 +172,33 @@ final class AppModel: ObservableObject {
             depthTrackStatus = "Depth load failed"
             print("ErosDebug: depth track load failed \(error)")
         }
+    }
+
+    func requestSeek(to timeS: Double) {
+        let duration = playbackDurationS
+        let clampedTime: Double
+        if duration > 0.0 {
+            clampedTime = min(duration, max(0.0, timeS))
+        } else {
+            clampedTime = max(0.0, timeS)
+        }
+        seekTimeS = clampedTime
+        playbackTimeS = clampedTime
+        seekRevision += 1
+    }
+
+    func updatePlaybackTelemetry(
+        timeS: Double,
+        durationS: Double,
+        centerNearness: Float?,
+        dynamicOffsetPx: Float,
+        effectiveOffsetPx: Float
+    ) {
+        playbackTimeS = max(0.0, timeS)
+        playbackDurationS = max(0.0, durationS)
+        self.centerNearness = centerNearness
+        self.dynamicOffsetPx = dynamicOffsetPx
+        self.effectiveOffsetPx = effectiveOffsetPx
     }
 
     private static func savedOrDefaultURL(

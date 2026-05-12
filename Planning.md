@@ -1,8 +1,8 @@
 # Eros Planning
 
-版本：0.2
+版本：0.3
 
-日期：2026-05-11
+日期：2026-05-12
 
 ## 1. 核心方向
 
@@ -476,12 +476,17 @@ Enterprise API 或特殊權限可以作為未來分支，但不能作為產品�
 - 支持手動 horizontal offset。
 - 支持 smoothing、deadband、rate limit。
 - 支持平面影院模式。
+- 支持播放進度條與 seek，用於反覆比較同一段深度變化。
+- 在沉浸畫面可視範圍上方顯示 debug HUD，動態輸出中心深度、
+  manual trim、dynamic offset、effective VAC offset 與播放時間。
 
 驗證：
 
 - 手動 offset 可用。
 - 自動控制關閉時行為等同普通播放器。
 - offset 調節不造成明顯卡頓。
+- 進度拖動後，depth track 取樣與 offset 控制能跟隨新的播放時間。
+- 真機主觀比較時，不需要退出沉浸畫面也能看到當前控制參數。
 
 ### Phase 2：視野中心自動 offset
 

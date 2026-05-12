@@ -1,6 +1,8 @@
 @preconcurrency import AVFoundation
 @preconcurrency import ARKit
 @preconcurrency import CompositorServices
+import CoreGraphics
+import CoreText
 import CoreVideo
 import Foundation
 import Metal
@@ -12,6 +14,8 @@ nonisolated let alignedUniformsSize =
 nonisolated let alignedViewProjectionArraySize =
     (MemoryLayout<ViewProjectionArray>.size + 0xFF) & -0x100
 nonisolated let maxBuffersInFlight = 3
+nonisolated let hudVertexBufferIndex = 3
+nonisolated let hudTextureIndex = 1
 
 extension MTLDevice {
     nonisolated var supportsErosMSAA: Bool {
@@ -60,10 +64,14 @@ actor Renderer {
     let commandQueue: MTLCommandQueue
     let dynamicUniformBuffer: MTLBuffer
     let pipelineState: MTLRenderPipelineState
+    let hudPipelineState: MTLRenderPipelineState
     let depthState: MTLDepthStencilState
     let fallbackTexture: MTLTexture
     let vertexBuffer: MTLBuffer
     let vertexCount: Int
+    let hudVertexBuffer: MTLBuffer
+    let hudVertexCount: Int
+    let hudTextureProvider: HUDTextureProvider
     let endFrameEvent: MTLSharedEvent
     let worldTracking: WorldTrackingProvider
     let layerRenderer: LayerRenderer
@@ -83,9 +91,11 @@ actor Renderer {
     var videoProvider: VideoTextureProvider?
     var activeVideoRevision = Int.min
     var activeDepthTrackRevision = Int.min
+    var activeSeekRevision = 0
     var smoothedDynamicOffsetPx: Float = 0.0
     var lastDynamicUpdateTimeS: TimeInterval?
     var lastDepthLogBucket = Int.min
+    var lastTelemetryUpdateTimeS: TimeInterval = 0.0
     var perDrawableTarget = [LayerRenderer.Drawable.Target: DrawableTarget]()
     var loggedFirstFrame = false
 
@@ -133,10 +143,18 @@ actor Renderer {
             device: device,
             layerRenderer: layerRenderer
         )
+        self.hudPipelineState = try! Self.buildHUDPipeline(
+            device: device,
+            layerRenderer: layerRenderer
+        )
         self.depthState = Self.buildDepthStencilState(device: device)
         let fallbackTexture = Self.loadStereoTexture(device: device)
         self.fallbackTexture = fallbackTexture
         self.currentStereoTexture = fallbackTexture
+        let hudMesh = Self.buildHUDMesh(device: device)
+        self.hudVertexBuffer = hudMesh.buffer
+        self.hudVertexCount = hudMesh.vertexCount
+        self.hudTextureProvider = HUDTextureProvider(device: device)
 
         #if !targetEnvironment(simulator)
         residencySetDesc.initialCapacity = 5
@@ -145,8 +163,10 @@ actor Renderer {
         )
         residencySet.addAllocations([
             vertexBuffer,
+            hudVertexBuffer,
             dynamicUniformBuffer,
             fallbackTexture,
+            hudTextureProvider.texture,
         ])
         residencySet.commit()
         self.commandQueueResidencySet = residencySet
@@ -208,6 +228,37 @@ actor Renderer {
         return try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
     }
 
+    static func buildHUDPipeline(
+        device: MTLDevice,
+        layerRenderer: LayerRenderer
+    ) throws -> MTLRenderPipelineState {
+        let library = device.makeDefaultLibrary()
+        let pipelineDescriptor = MTLRenderPipelineDescriptor()
+        pipelineDescriptor.label = "ErosHUDPipeline"
+        pipelineDescriptor.vertexFunction =
+            library?.makeFunction(name: "hudVertexShader")
+        pipelineDescriptor.fragmentFunction =
+            library?.makeFunction(name: "hudFragmentShader")
+        pipelineDescriptor.rasterSampleCount = device.erosRasterSampleCount
+        pipelineDescriptor.colorAttachments[0].pixelFormat =
+            layerRenderer.configuration.colorFormat
+        pipelineDescriptor.depthAttachmentPixelFormat =
+            layerRenderer.configuration.depthFormat
+        pipelineDescriptor.maxVertexAmplificationCount =
+            layerRenderer.properties.viewCount
+
+        let attachment = pipelineDescriptor.colorAttachments[0]!
+        attachment.isBlendingEnabled = true
+        attachment.rgbBlendOperation = .add
+        attachment.alphaBlendOperation = .add
+        attachment.sourceRGBBlendFactor = .sourceAlpha
+        attachment.sourceAlphaBlendFactor = .sourceAlpha
+        attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+
+        return try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
+    }
+
     static func buildDepthStencilState(device: MTLDevice) -> MTLDepthStencilState {
         let descriptor = MTLDepthStencilDescriptor()
         descriptor.depthCompareFunction = .greater
@@ -218,6 +269,27 @@ actor Renderer {
     struct MeshBuffer {
         let buffer: MTLBuffer
         let vertexCount: Int
+    }
+
+    static func buildHUDMesh(device: MTLDevice) -> MeshBuffer {
+        let x0: Float = -0.78
+        let x1: Float = 0.78
+        let y0: Float = 0.76
+        let y1: Float = 0.96
+        let vertices = [
+            HUDVertex(position: SIMD2<Float>(x0, y1), texCoord: [0.0, 0.0]),
+            HUDVertex(position: SIMD2<Float>(x0, y0), texCoord: [0.0, 1.0]),
+            HUDVertex(position: SIMD2<Float>(x1, y0), texCoord: [1.0, 1.0]),
+            HUDVertex(position: SIMD2<Float>(x0, y1), texCoord: [0.0, 0.0]),
+            HUDVertex(position: SIMD2<Float>(x1, y0), texCoord: [1.0, 1.0]),
+            HUDVertex(position: SIMD2<Float>(x1, y1), texCoord: [1.0, 0.0]),
+        ]
+        let buffer = device.makeBuffer(
+            bytes: vertices,
+            length: MemoryLayout<HUDVertex>.stride * vertices.count,
+            options: [.storageModeShared]
+        )!
+        return MeshBuffer(buffer: buffer, vertexCount: vertices.count)
     }
 
     static func buildSBS180Mesh(device: MTLDevice) -> MeshBuffer {
@@ -329,16 +401,28 @@ actor Renderer {
         }
     }
 
-    private func updateUniforms(_ snapshot: RenderControlSnapshot) {
+    struct DynamicOffsetTelemetry {
+        let playbackTimeS: Double
+        let durationS: Double
+        let centerNearness: Float?
+        let dynamicOffsetPx: Float
+        let effectiveOffsetPx: Float
+    }
+
+    private func updateUniforms(
+        _ snapshot: RenderControlSnapshot
+    ) -> DynamicOffsetTelemetry {
         let radius = snapshot.projectionRadiusMeters
         let modelMatrix = matrix4x4Scale(radius, radius, radius)
-        let effectiveOffsetPx = dynamicOffsetPx(snapshot)
+        let telemetry = dynamicOffsetTelemetry(snapshot)
 
         uniforms[0].modelMatrix = modelMatrix
-        uniforms[0].rightOffsetUV = effectiveOffsetPx / snapshot.eyeWidth
+        uniforms[0].rightOffsetUV =
+            telemetry.effectiveOffsetPx / snapshot.eyeWidth
         uniforms[0].showAdjusted = snapshot.showAdjusted ? 1.0 : 0.0
         uniforms[0]._padding0 = 0.0
         uniforms[0]._padding1 = 0.0
+        return telemetry
     }
 
     private func updateVideoSource(_ snapshot: RenderControlSnapshot) {
@@ -355,6 +439,17 @@ actor Renderer {
         }
         print("ErosDebug: video source update \(url.absoluteString)")
         videoProvider = VideoTextureProvider(url: url, device: device)
+        activeSeekRevision = snapshot.seekRevision
+    }
+
+    private func applySeek(_ snapshot: RenderControlSnapshot) {
+        guard snapshot.seekRevision != activeSeekRevision else {
+            return
+        }
+        activeSeekRevision = snapshot.seekRevision
+        videoProvider?.seek(to: snapshot.seekTimeS)
+        smoothedDynamicOffsetPx = 0.0
+        lastDynamicUpdateTimeS = nil
     }
 
     private func updateVideoTexture() {
@@ -364,17 +459,20 @@ actor Renderer {
         currentStereoTexture = texture
     }
 
-    private func dynamicOffsetPx(_ snapshot: RenderControlSnapshot) -> Float {
+    private func dynamicOffsetTelemetry(
+        _ snapshot: RenderControlSnapshot
+    ) -> DynamicOffsetTelemetry {
         if snapshot.depthTrackRevision != activeDepthTrackRevision {
             activeDepthTrackRevision = snapshot.depthTrackRevision
             smoothedDynamicOffsetPx = 0.0
             lastDynamicUpdateTimeS = nil
             lastDepthLogBucket = Int.min
         }
+        let playbackTimeS = videoProvider?.currentTimeSeconds ?? 0.0
+        let durationS = videoProvider?.durationSeconds ?? 0.0
         guard snapshot.dynamicDepthEnabled,
               let depthTrack = snapshot.depthTrack,
               !depthTrack.isEmpty,
-              let playbackTimeS = videoProvider?.currentTimeSeconds,
               let nearness = depthTrack.relativeNearness(
                   at: playbackTimeS,
                   centerX: snapshot.viewportCenterX,
@@ -382,7 +480,13 @@ actor Renderer {
               ) else {
             smoothedDynamicOffsetPx = 0.0
             lastDynamicUpdateTimeS = nil
-            return snapshot.offsetPx
+            return DynamicOffsetTelemetry(
+                playbackTimeS: playbackTimeS,
+                durationS: durationS,
+                centerNearness: nil,
+                dynamicOffsetPx: 0.0,
+                effectiveOffsetPx: snapshot.offsetPx
+            )
         }
 
         let targetDynamicOffsetPx = (
@@ -408,7 +512,71 @@ actor Renderer {
             )
         }
 
-        return snapshot.offsetPx + smoothedDynamicOffsetPx
+        return DynamicOffsetTelemetry(
+            playbackTimeS: playbackTimeS,
+            durationS: durationS,
+            centerNearness: nearness,
+            dynamicOffsetPx: smoothedDynamicOffsetPx,
+            effectiveOffsetPx: snapshot.offsetPx + smoothedDynamicOffsetPx
+        )
+    }
+
+    private func updatePlaybackTelemetry(
+        snapshot: RenderControlSnapshot,
+        telemetry: DynamicOffsetTelemetry
+    ) {
+        let now = CACurrentMediaTime()
+        guard now - lastTelemetryUpdateTimeS >= 0.15 else {
+            return
+        }
+        lastTelemetryUpdateTimeS = now
+        let hudText = Self.hudText(snapshot: snapshot, telemetry: telemetry)
+        hudTextureProvider.update(text: hudText)
+
+        Task { @MainActor in
+            appModel.updatePlaybackTelemetry(
+                timeS: telemetry.playbackTimeS,
+                durationS: telemetry.durationS,
+                centerNearness: telemetry.centerNearness,
+                dynamicOffsetPx: telemetry.dynamicOffsetPx,
+                effectiveOffsetPx: telemetry.effectiveOffsetPx
+            )
+        }
+    }
+
+    static func hudText(
+        snapshot: RenderControlSnapshot,
+        telemetry: DynamicOffsetTelemetry
+    ) -> String {
+        let depth = telemetry.centerNearness.map {
+            String(format: "%.3f", $0)
+        } ?? "none"
+        return String(
+            format: (
+                "VAC eff %.1fpx | trim %.1f | dyn %.1f | " +
+                "depth %@ | t %@/%@ | scale %.0f neutral %.2f"
+            ),
+            telemetry.effectiveOffsetPx,
+            snapshot.offsetPx,
+            telemetry.dynamicOffsetPx,
+            depth,
+            Self.formatTime(telemetry.playbackTimeS),
+            Self.formatTime(telemetry.durationS),
+            snapshot.dynamicDepthScalePx,
+            snapshot.dynamicDepthNeutral
+        )
+    }
+
+    static func formatTime(_ timeS: Double) -> String {
+        guard timeS.isFinite, timeS > 0.0 else {
+            return "00:00"
+        }
+        let totalSeconds = Int(timeS.rounded())
+        return String(
+            format: "%02d:%02d",
+            totalSeconds / 60,
+            totalSeconds % 60
+        )
     }
 
     func renderFrame() {
@@ -431,8 +599,10 @@ actor Renderer {
         updateDynamicBufferState(frameIndex: frame.frameIndex)
         let snapshot = renderControl.current()
         updateVideoSource(snapshot)
+        applySeek(snapshot)
         updateVideoTexture()
-        updateUniforms(snapshot)
+        let telemetry = updateUniforms(snapshot)
+        updatePlaybackTelemetry(snapshot: snapshot, telemetry: telemetry)
         frame.endUpdate()
 
         guard let timing = frame.predictTiming() else {
@@ -536,6 +706,7 @@ actor Renderer {
             drawable.colorTextures[0],
             drawable.depthTextures[0],
             currentStereoTexture,
+            hudTextureProvider.texture,
             drawableTarget.viewProjectionBuffer,
         ])
         residencySet.commit()
@@ -595,9 +766,32 @@ actor Renderer {
             vertexStart: 0,
             vertexCount: vertexCount
         )
+        renderHUD(encoder: encoder, drawable: drawable)
         encoder.endEncoding()
 
         drawable.encodePresent(commandBuffer: commandBuffer)
+    }
+
+    private func renderHUD(
+        encoder: MTLRenderCommandEncoder,
+        drawable: LayerRenderer.Drawable
+    ) {
+        encoder.setRenderPipelineState(hudPipelineState)
+        encoder.setDepthStencilState(nil)
+        encoder.setVertexBuffer(
+            hudVertexBuffer,
+            offset: 0,
+            index: hudVertexBufferIndex
+        )
+        encoder.setFragmentTexture(
+            hudTextureProvider.texture,
+            index: hudTextureIndex
+        )
+        encoder.drawPrimitives(
+            type: .triangle,
+            vertexStart: 0,
+            vertexCount: hudVertexCount
+        )
     }
 
     func renderLoop() {
@@ -643,6 +837,15 @@ final class VideoTextureProvider {
             return playerTime
         }
         return lastItemTimeS
+    }
+
+    var durationSeconds: Double {
+        guard let item = player.currentItem,
+              item.duration.isNumeric,
+              item.duration.seconds.isFinite else {
+            return 0.0
+        }
+        return item.duration.seconds
     }
 
     init?(url: URL, device: MTLDevice) {
@@ -721,6 +924,17 @@ final class VideoTextureProvider {
         return texture
     }
 
+    func seek(to timeS: Double) {
+        let seekTime = CMTime(seconds: max(0.0, timeS), preferredTimescale: 600)
+        lastItemTimeS = timeS
+        player.seek(
+            to: seekTime,
+            toleranceBefore: .zero,
+            toleranceAfter: .zero
+        )
+        player.play()
+    }
+
     private func restartIfNeeded() {
         guard let item = player.currentItem,
               item.status == .readyToPlay,
@@ -733,6 +947,98 @@ final class VideoTextureProvider {
             player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             player.play()
         }
+    }
+}
+
+final class HUDTextureProvider {
+    let width = 1536
+    let height = 160
+    let texture: MTLTexture
+    private var lastText = ""
+
+    init(device: MTLDevice) {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba8Unorm,
+            width: width,
+            height: height,
+            mipmapped: false
+        )
+        descriptor.usage = [.shaderRead]
+        descriptor.storageMode = .shared
+        texture = device.makeTexture(descriptor: descriptor)!
+        texture.label = "ErosHUDTexture"
+        update(text: "VAC eff 0.0px | trim 0.0 | dyn 0.0 | depth none")
+    }
+
+    func update(text: String) {
+        guard text != lastText else {
+            return
+        }
+        lastText = text
+
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let bytesPerRow = width * 4
+        pixels.withUnsafeMutableBytes { rawBuffer in
+            guard let context = CGContext(
+                data: rawBuffer.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue |
+                    CGBitmapInfo.byteOrder32Big.rawValue
+            ) else {
+                return
+            }
+
+            context.translateBy(x: 0.0, y: CGFloat(height))
+            context.scaleBy(x: 1.0, y: -1.0)
+            context.setFillColor(
+                CGColor(red: 0.0, green: 0.0, blue: 0.0, alpha: 0.62)
+            )
+            let background = CGRect(
+                x: 0.0,
+                y: 0.0,
+                width: CGFloat(width),
+                height: CGFloat(height)
+            )
+            context.addPath(
+                CGPath(
+                    roundedRect: background,
+                    cornerWidth: 24.0,
+                    cornerHeight: 24.0,
+                    transform: nil
+                )
+            )
+            context.fillPath()
+
+            let font = CTFontCreateWithName("Menlo" as CFString, 32.0, nil)
+            let color = CGColor(
+                red: 0.92,
+                green: 0.96,
+                blue: 1.0,
+                alpha: 1.0
+            )
+            let attributes: [NSAttributedString.Key: Any] = [
+                kCTFontAttributeName as NSAttributedString.Key: font,
+                kCTForegroundColorAttributeName as NSAttributedString.Key:
+                    color,
+            ]
+            let line = CTLineCreateWithAttributedString(
+                NSAttributedString(string: text, attributes: attributes)
+            )
+            context.textMatrix = .identity
+            context.textPosition = CGPoint(x: 28.0, y: 92.0)
+            CTLineDraw(line, context)
+        }
+
+        texture.replace(
+            region: MTLRegionMake2D(0, 0, width, height),
+            mipmapLevel: 0,
+            withBytes: pixels,
+            bytesPerRow: bytesPerRow
+        )
     }
 }
 

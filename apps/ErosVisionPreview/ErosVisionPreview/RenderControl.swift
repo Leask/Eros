@@ -15,6 +15,8 @@ struct RenderControlSnapshot: Sendable {
     var viewportCenterY: Float
     var depthTrack: DepthTrack?
     var depthTrackRevision: Int
+    var seekTimeS: Double
+    var seekRevision: Int
 
     var rightOffsetUV: Float {
         guard eyeWidth > 0.0 else {
@@ -47,7 +49,9 @@ final class RenderControl: @unchecked Sendable {
         viewportCenterX: 0.5,
         viewportCenterY: 0.5,
         depthTrack: nil,
-        depthTrackRevision: 0
+        depthTrackRevision: 0,
+        seekTimeS: 0.0,
+        seekRevision: 0
     )
 
     func update(
@@ -64,7 +68,9 @@ final class RenderControl: @unchecked Sendable {
         viewportCenterX: Float,
         viewportCenterY: Float,
         depthTrack: DepthTrack?,
-        depthTrackRevision: Int
+        depthTrackRevision: Int,
+        seekTimeS: Double,
+        seekRevision: Int
     ) {
         lock.lock()
         snapshot = RenderControlSnapshot(
@@ -81,7 +87,9 @@ final class RenderControl: @unchecked Sendable {
             viewportCenterX: min(1.0, max(0.0, viewportCenterX)),
             viewportCenterY: min(1.0, max(0.0, viewportCenterY)),
             depthTrack: depthTrack,
-            depthTrackRevision: depthTrackRevision
+            depthTrackRevision: depthTrackRevision,
+            seekTimeS: max(0.0, seekTimeS),
+            seekRevision: seekRevision
         )
         lock.unlock()
     }

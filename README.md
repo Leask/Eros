@@ -226,6 +226,14 @@ and adjust `Depth Scale` and `Neutral` on device. The default scale is negative
 because near samples should usually push the right-eye image in the same
 direction as the existing negative manual offset correction.
 
+The preview app also exposes two runtime controls for subjective testing:
+
+- `Playback`: a progress slider backed by `AVPlayer.seek`, so the same scene
+  can be revisited without replacing the test asset.
+- Immersive HUD: a top-of-view overlay that updates during playback with the
+  effective VAC offset, manual trim, smoothed dynamic offset, center depth
+  nearness, playback time, depth scale, and neutral depth point.
+
 Generate the Xcode project and compile:
 
 ```bash

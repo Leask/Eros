@@ -3,6 +3,8 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var appModel: AppModel
     @State private var activeProjectedVideoURL: URL?
+    @State private var isScrubbing = false
+    @State private var scrubTimeS = 0.0
 
     let renderControl: RenderControl
 
@@ -11,6 +13,7 @@ struct ContentView: View {
             header
             sourcePanel(videoURL: videoURLBinding)
             depthTrackPanel(videoURL: depthTrackURLBinding)
+            playbackPanel
             projectedPlayerPanel(videoURL: projectedVideoURLBinding)
             if let activeProjectedVideoURL {
                 embeddedProjectedPlayer(url: activeProjectedVideoURL)
@@ -116,6 +119,9 @@ struct ContentView: View {
         .onChange(of: appModel.dynamicDepthNeutral) {
             appModel.sync(to: renderControl)
         }
+        .onChange(of: appModel.seekRevision) {
+            appModel.sync(to: renderControl)
+        }
     }
 
     private var header: some View {
@@ -199,6 +205,26 @@ struct ContentView: View {
         }
     }
 
+    private var playbackPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Playback")
+                    .font(.headline)
+                Spacer()
+                Text(playbackRangeText)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            Slider(
+                value: playbackSliderBinding,
+                in: 0.0...max(1.0, appModel.playbackDurationS),
+                onEditingChanged: handlePlaybackEditing
+            )
+            .disabled(appModel.playbackDurationS <= 0.0)
+        }
+    }
+
     private func projectedPlayerPanel(videoURL: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("AVKit Projected Player")
@@ -275,6 +301,47 @@ struct ContentView: View {
             get: { Double(appModel.dynamicDepthNeutral) },
             set: { appModel.dynamicDepthNeutral = Float($0) }
         )
+    }
+
+    private var playbackSliderBinding: Binding<Double> {
+        Binding(
+            get: {
+                isScrubbing ? scrubTimeS : appModel.playbackTimeS
+            },
+            set: { value in
+                scrubTimeS = value
+            }
+        )
+    }
+
+    private var playbackRangeText: String {
+        let current = isScrubbing ? scrubTimeS : appModel.playbackTimeS
+        return "\(Self.formatTime(current)) / " +
+            "\(Self.formatTime(appModel.playbackDurationS))"
+    }
+
+    private func handlePlaybackEditing(_ editing: Bool) {
+        if editing {
+            if !isScrubbing {
+                scrubTimeS = appModel.playbackTimeS
+            }
+            isScrubbing = true
+            return
+        }
+
+        isScrubbing = false
+        appModel.requestSeek(to: scrubTimeS)
+        appModel.sync(to: renderControl)
+    }
+
+    private static func formatTime(_ timeS: Double) -> String {
+        guard timeS.isFinite, timeS > 0.0 else {
+            return "00:00"
+        }
+        let totalSeconds = Int(timeS.rounded())
+        let minutes = totalSeconds / 60
+        let seconds = totalSeconds % 60
+        return String(format: "%02d:%02d", minutes, seconds)
     }
 
     private var radiusBinding: Binding<Double> {
