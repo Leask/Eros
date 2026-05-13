@@ -1,5 +1,7 @@
 # Eros
 
+Auto focus 3D VR player for Vision Pro.
+
 Eros is an early prototype for realtime stereo autofocus in stereoscopic
 video. The first MVP is a desktop command-line analyzer that samples the
 current viewport center, estimates local left/right disparity, and emits an
