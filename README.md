@@ -213,12 +213,20 @@ sample this grid at the current viewport-center UV, interpolate between adjacent
 time samples, and feed the result into the dynamic offset controller.
 
 `ErosVisionPreview` can load the JSONL track through the Depth Track URL field.
-The first playback integration samples the center UV `(0.5, 0.5)`, interpolates
-by AVPlayer time, and computes:
+Playback maps the Apple Vision Pro head-forward ray onto the SBS 180
+equirectangular projection, samples that live viewport-center UV from the depth
+track, interpolates by AVPlayer time, and computes:
 
 ```text
 effective_offset_px = manual_trim_px
     + lowpass((relative_nearness - neutral) * depth_scale_px * auto_gain)
+    + lowpass((observed_disparity_px - target_disparity_px)
+        * focus_strength)
+    + lowpass(feature_align_offset_px)
+
+effective_radius_m = base_radius_m
+    + lowpass(smoothstep(relative_nearness, pullback_start, 1.0)
+        * pullback_max_m)
 ```
 
 Start with `Dynamic Depth` off, set a comfortable manual trim, then enable it
@@ -229,15 +237,62 @@ multiplier for the automatic part only. The default scale is negative because
 near samples should usually push the right-eye image in the same direction as
 the existing negative manual offset correction.
 
+`Depth Focus` is the distance-oriented controller. It maps normalized nearness
+to an approximate metric distance using inverse-depth interpolation between
+`Near Z` and `Far Z`, then computes a target residual disparity from:
+
+```text
+target_disparity_px =
+    IPD_m * (1 / Z_focus_m - 1 / Reference_Z_m) * eye_width_px / pi
+```
+
+The live center feature probe estimates the current observed disparity, but it
+no longer has to drive the image to zero disparity. The controller applies only
+`(observed - target) * Focus Strength`, capped by `Max Residual` and smoothed in
+time. This lets the focused content keep a physically meaningful stereo offset
+instead of being flattened by full texture alignment. Test this mode with
+`Dynamic Depth` and direct `Feature Align` disabled first, then layer the older
+controls back in only if the comparison is useful.
+
+`Near Pullback` uses the same center-depth signal to move the SBS 180 projection
+sphere farther away when the viewed region is very near. `Pullback Start`
+defines the nearness threshold where this begins, and `Pullback Max` caps the
+extra render distance. This does not replace offset correction; it reduces the
+worst close-object pressure before the offset controller fine-tunes stereo
+alignment. It can also run with `Dynamic Depth` disabled, as long as a depth
+track is loaded.
+
 The preview app also exposes two runtime controls for subjective testing:
 
 - `Playback`: a play/pause button plus a progress slider backed by
   `AVPlayer.seek`, so the same scene can be revisited without replacing the
   test asset. Pausing freezes AVPlayer time while the renderer and dynamic
   depth controller continue updating against the current frame.
+- `Feature Align`: a second experimental correction route that does not use the
+  depth JSONL track. It samples the current viewport-center ROI from the live
+  SBS frame, searches the matching right-eye patch, and applies the measured
+  feature offset with `Feature Gain`. The current MVP uses a lightweight local
+  descriptor, luminance plus x/y gradients with normalized correlation, so it
+  can validate the alignment idea before replacing the matcher with a CoreML or
+  Vision feature model. The runtime controller refines the match to a sub-pixel
+  peak, keeps a short median history, holds the last reliable target when
+  confidence drops, and velocity-limits the displayed offset so alignment moves
+  continuously instead of snapping between estimates. When `Depth Focus` is on,
+  the same probe is also used as an observed-disparity sensor even if direct
+  `Feature Align` correction is off.
+- `Crosshair`: draws per-eye crosshairs at the live viewport-center content UV.
+  The right-eye marker is drawn after the current effective offset is applied,
+  so manual trim, depth offset, and feature alignment can be inspected by
+  watching the two markers move relative to each other. The same guide also
+  draws a white origin at the true view center and overlays a small edge map
+  from the current video center ROI, using cyan for the left eye and amber for
+  the right eye. When the offset is good, the real-content contours should fuse
+  around the origin instead of appearing as two separated outlines.
 - Immersive HUD: a top-of-view overlay that updates during playback with the
-  effective VAC offset, manual trim, smoothed dynamic offset, center depth
-  nearness, playback time, depth scale, auto gain, and neutral depth point.
+  effective VAC offset, manual trim, smoothed dynamic offset, smoothed
+  distance-focus offset, smoothed feature offset, observed and target disparity,
+  feature confidence, live viewport-center UV, center depth nearness, playback
+  time, depth scale, auto gain, and radius pullback.
 
 Generate the Xcode project and compile:
 

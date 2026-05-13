@@ -9,7 +9,7 @@ struct ContentView: View {
     let renderControl: RenderControl
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 18) {
             header
             sourcePanel(videoURL: videoURLBinding)
             depthTrackPanel(videoURL: depthTrackURLBinding)
@@ -19,131 +19,210 @@ struct ContentView: View {
                 embeddedProjectedPlayer(url: activeProjectedVideoURL)
             }
 
-            VStack(alignment: .leading, spacing: 14) {
-                Toggle("Adjusted", isOn: showAdjustedBinding)
-                    .toggleStyle(.switch)
-                Toggle("Dynamic Depth", isOn: dynamicDepthEnabledBinding)
-                    .toggleStyle(.switch)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Manual Trim")
-                        Spacer()
-                        Text("\(appModel.offsetPx, specifier: "%.1f") px")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(value: offsetBinding,
-                           in: appModel.offsetRange,
-                           step: 1.0)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Depth Scale")
-                        Spacer()
-                        Text(
-                            "\(appModel.dynamicDepthScalePx, specifier: "%.1f") px"
-                        )
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    }
-                    Slider(
-                        value: dynamicDepthScaleBinding,
-                        in: -256.0...256.0,
-                        step: 1.0
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Auto Gain")
-                        Spacer()
-                        Text(
-                            "\(appModel.dynamicDepthGain, specifier: "%.2f")x"
-                        )
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    }
-                    Slider(
-                        value: dynamicDepthGainBinding,
-                        in: 0.0...3.0,
-                        step: 0.05
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Neutral")
-                        Spacer()
-                        Text(
-                            "\(appModel.dynamicDepthNeutral, specifier: "%.2f")"
-                        )
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    }
-                    Slider(
-                        value: dynamicDepthNeutralBinding,
-                        in: 0.0...1.0,
-                        step: 0.01
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Radius")
-                        Spacer()
-                        Text(
-                            "\(appModel.projectionRadiusMeters, specifier: "%.1f") m"
-                        )
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    }
-                    Slider(value: radiusBinding, in: 4.0...24.0, step: 0.5)
-                }
-            }
+            controlPanel
 
             ToggleImmersiveSpaceButton()
-
-            Spacer(minLength: 0)
         }
-        .padding(28)
-        .frame(minWidth: 420, idealWidth: 500, minHeight: 460)
+        .padding(24)
+        .frame(width: 760, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             appModel.sync(to: renderControl)
         }
-        .onChange(of: appModel.offsetPx) {
-            appModel.sync(to: renderControl)
+    }
+
+    private var controlPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Stereo Controls")
+                .font(.headline)
+
+            HStack(spacing: 18) {
+                Toggle("Adjusted", isOn: showAdjustedBinding)
+                    .toggleStyle(.switch)
+                Toggle("Crosshair", isOn: showCrosshairBinding)
+                    .toggleStyle(.switch)
+                Toggle("Dynamic Depth", isOn: dynamicDepthEnabledBinding)
+                    .toggleStyle(.switch)
+            }
+
+            HStack(spacing: 18) {
+                Toggle("Feature Align", isOn: featureAlignEnabledBinding)
+                    .toggleStyle(.switch)
+                Toggle("Depth Focus", isOn: depthFocusEnabledBinding)
+                    .toggleStyle(.switch)
+                Toggle("Near Pullback", isOn: nearPullbackEnabledBinding)
+                    .toggleStyle(.switch)
+            }
+
+            LazyVGrid(
+                columns: controlColumns,
+                alignment: .leading,
+                spacing: 12
+            ) {
+                labeledSlider(
+                    title: "Manual Trim",
+                    valueText: Self.formatFloat(appModel.offsetPx, "%.1f px"),
+                    value: offsetBinding,
+                    range: appModel.offsetRange,
+                    step: 1.0
+                )
+                labeledSlider(
+                    title: "Focus Strength",
+                    valueText: Self.formatFloat(
+                        appModel.depthFocusStrength,
+                        "%.2fx"
+                    ),
+                    value: depthFocusStrengthBinding,
+                    range: 0.0...1.0,
+                    step: 0.05
+                )
+                labeledSlider(
+                    title: "Near Z",
+                    valueText: Self.formatFloat(
+                        appModel.depthFocusNearMeters,
+                        "%.1f m"
+                    ),
+                    value: depthFocusNearBinding,
+                    range: 0.3...3.0,
+                    step: 0.1
+                )
+                labeledSlider(
+                    title: "Far Z",
+                    valueText: Self.formatFloat(
+                        appModel.depthFocusFarMeters,
+                        "%.1f m"
+                    ),
+                    value: depthFocusFarBinding,
+                    range: 3.0...40.0,
+                    step: 0.5
+                )
+                labeledSlider(
+                    title: "Reference Z",
+                    valueText: Self.formatFloat(
+                        appModel.depthFocusReferenceMeters,
+                        "%.1f m"
+                    ),
+                    value: depthFocusReferenceBinding,
+                    range: 1.0...40.0,
+                    step: 0.5
+                )
+                labeledSlider(
+                    title: "Max Residual",
+                    valueText: Self.formatFloat(
+                        appModel.depthFocusMaxTargetPx,
+                        "%.0f px"
+                    ),
+                    value: depthFocusMaxTargetBinding,
+                    range: 0.0...180.0,
+                    step: 4.0
+                )
+                labeledSlider(
+                    title: "Feature Gain",
+                    valueText: Self.formatFloat(
+                        appModel.featureAlignGain,
+                        "%.2fx"
+                    ),
+                    value: featureAlignGainBinding,
+                    range: 0.0...2.0,
+                    step: 0.05
+                )
+                labeledSlider(
+                    title: "Feature Search",
+                    valueText: Self.formatFloat(
+                        appModel.featureAlignSearchPx,
+                        "%.0f px"
+                    ),
+                    value: featureAlignSearchBinding,
+                    range: 16.0...192.0,
+                    step: 4.0
+                )
+                labeledSlider(
+                    title: "Pullback Start",
+                    valueText: Self.formatFloat(
+                        appModel.nearPullbackStart,
+                        "%.2f"
+                    ),
+                    value: nearPullbackStartBinding,
+                    range: 0.5...0.98,
+                    step: 0.01
+                )
+                labeledSlider(
+                    title: "Pullback Max",
+                    valueText: Self.formatFloat(
+                        appModel.nearPullbackMaxMeters,
+                        "%.1f m"
+                    ),
+                    value: nearPullbackMaxBinding,
+                    range: 0.0...12.0,
+                    step: 0.5
+                )
+                labeledSlider(
+                    title: "Depth Scale",
+                    valueText: Self.formatFloat(
+                        appModel.dynamicDepthScalePx,
+                        "%.1f px"
+                    ),
+                    value: dynamicDepthScaleBinding,
+                    range: -256.0...256.0,
+                    step: 1.0
+                )
+                labeledSlider(
+                    title: "Auto Gain",
+                    valueText: Self.formatFloat(
+                        appModel.dynamicDepthGain,
+                        "%.2fx"
+                    ),
+                    value: dynamicDepthGainBinding,
+                    range: 0.0...3.0,
+                    step: 0.05
+                )
+                labeledSlider(
+                    title: "Neutral",
+                    valueText: Self.formatFloat(
+                        appModel.dynamicDepthNeutral,
+                        "%.2f"
+                    ),
+                    value: dynamicDepthNeutralBinding,
+                    range: 0.0...1.0,
+                    step: 0.01
+                )
+                labeledSlider(
+                    title: "Radius",
+                    valueText: Self.formatFloat(
+                        appModel.projectionRadiusMeters,
+                        "%.1f m"
+                    ),
+                    value: radiusBinding,
+                    range: 4.0...24.0,
+                    step: 0.5
+                )
+            }
         }
-        .onChange(of: appModel.showAdjusted) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.projectionRadiusMeters) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.videoRevision) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.depthTrackRevision) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.dynamicDepthEnabled) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.dynamicDepthScalePx) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.dynamicDepthGain) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.dynamicDepthNeutral) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.playbackPaused) {
-            appModel.sync(to: renderControl)
-        }
-        .onChange(of: appModel.seekRevision) {
-            appModel.sync(to: renderControl)
+    }
+
+    private var controlColumns: [GridItem] {
+        [
+            GridItem(.flexible(minimum: 300), spacing: 18),
+            GridItem(.flexible(minimum: 300), spacing: 18),
+        ]
+    }
+
+    private func labeledSlider(
+        title: String,
+        valueText: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        step: Double
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(valueText)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            Slider(value: value, in: range, step: step)
         }
     }
 
@@ -305,42 +384,190 @@ struct ContentView: View {
     private var showAdjustedBinding: Binding<Bool> {
         Binding(
             get: { appModel.showAdjusted },
-            set: { appModel.showAdjusted = $0 }
+            set: { value in
+                appModel.showAdjusted = value
+                appModel.sync(to: renderControl)
+            }
         )
     }
 
     private var offsetBinding: Binding<Double> {
         Binding(
             get: { Double(appModel.offsetPx) },
-            set: { appModel.offsetPx = Float($0) }
+            set: { value in
+                appModel.offsetPx = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var showCrosshairBinding: Binding<Bool> {
+        Binding(
+            get: { appModel.showCrosshair },
+            set: { value in
+                appModel.showCrosshair = value
+                appModel.sync(to: renderControl)
+            }
         )
     }
 
     private var dynamicDepthEnabledBinding: Binding<Bool> {
         Binding(
             get: { appModel.dynamicDepthEnabled },
-            set: { appModel.dynamicDepthEnabled = $0 }
+            set: { value in
+                appModel.dynamicDepthEnabled = value
+                appModel.sync(to: renderControl)
+            }
         )
     }
 
     private var dynamicDepthScaleBinding: Binding<Double> {
         Binding(
             get: { Double(appModel.dynamicDepthScalePx) },
-            set: { appModel.dynamicDepthScalePx = Float($0) }
+            set: { value in
+                appModel.dynamicDepthScalePx = Float(value)
+                appModel.sync(to: renderControl)
+            }
         )
     }
 
     private var dynamicDepthGainBinding: Binding<Double> {
         Binding(
             get: { Double(appModel.dynamicDepthGain) },
-            set: { appModel.dynamicDepthGain = Float($0) }
+            set: { value in
+                appModel.dynamicDepthGain = Float(value)
+                appModel.sync(to: renderControl)
+            }
         )
     }
 
     private var dynamicDepthNeutralBinding: Binding<Double> {
         Binding(
             get: { Double(appModel.dynamicDepthNeutral) },
-            set: { appModel.dynamicDepthNeutral = Float($0) }
+            set: { value in
+                appModel.dynamicDepthNeutral = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var depthFocusEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { appModel.depthFocusEnabled },
+            set: { value in
+                appModel.depthFocusEnabled = value
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var depthFocusStrengthBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.depthFocusStrength) },
+            set: { value in
+                appModel.depthFocusStrength = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var depthFocusNearBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.depthFocusNearMeters) },
+            set: { value in
+                appModel.depthFocusNearMeters = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var depthFocusFarBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.depthFocusFarMeters) },
+            set: { value in
+                appModel.depthFocusFarMeters = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var depthFocusReferenceBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.depthFocusReferenceMeters) },
+            set: { value in
+                appModel.depthFocusReferenceMeters = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var depthFocusMaxTargetBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.depthFocusMaxTargetPx) },
+            set: { value in
+                appModel.depthFocusMaxTargetPx = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var featureAlignEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { appModel.featureAlignEnabled },
+            set: { value in
+                appModel.featureAlignEnabled = value
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var featureAlignGainBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.featureAlignGain) },
+            set: { value in
+                appModel.featureAlignGain = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var featureAlignSearchBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.featureAlignSearchPx) },
+            set: { value in
+                appModel.featureAlignSearchPx = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var nearPullbackEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { appModel.nearPullbackEnabled },
+            set: { value in
+                appModel.nearPullbackEnabled = value
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var nearPullbackStartBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.nearPullbackStart) },
+            set: { value in
+                appModel.nearPullbackStart = Float(value)
+                appModel.sync(to: renderControl)
+            }
+        )
+    }
+
+    private var nearPullbackMaxBinding: Binding<Double> {
+        Binding(
+            get: { Double(appModel.nearPullbackMaxMeters) },
+            set: { value in
+                appModel.nearPullbackMaxMeters = Float(value)
+                appModel.sync(to: renderControl)
+            }
         )
     }
 
@@ -385,10 +612,20 @@ struct ContentView: View {
         return String(format: "%02d:%02d", minutes, seconds)
     }
 
+    private static func formatFloat(
+        _ value: Float,
+        _ format: String
+    ) -> String {
+        String(format: format, Double(value))
+    }
+
     private var radiusBinding: Binding<Double> {
         Binding(
             get: { Double(appModel.projectionRadiusMeters) },
-            set: { appModel.projectionRadiusMeters = Float($0) }
+            set: { value in
+                appModel.projectionRadiusMeters = Float(value)
+                appModel.sync(to: renderControl)
+            }
         )
     }
 

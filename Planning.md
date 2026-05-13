@@ -340,6 +340,22 @@ focusDisparity = weightedMedian(disparity, weight)
 
 weighted median 比 average 更穩，能避免少量極端前景或背景把 offset 拉偏。
 
+### 8.4 Feature Align Playback Path
+
+新的播放實驗路線不先估計深度，而是直接對齊用戶視野中心的左右眼內容：
+
+1. 將 head-forward ray 映射到 SBS180 equirectangular UV，作為視線中心近似。
+2. 從當前 SBS frame 提取左眼中心 ROI。
+3. 在右眼同一 ROI 附近做水平搜索。
+4. 使用局部特徵描述和 normalized correlation 找到最佳 shift。
+5. 將 shift 轉成 `feature_align_offset_px`，經 confidence gate 和 low-pass 後疊加到手動 trim。
+
+這條路線的核心假設是：用戶不舒服時真正需要對齊的是當前看的物體，而不是全局畫面或整段影片的平均深度。第一版使用亮度 + x/y 梯度的輕量特徵描述，後續可替換為 Vision/CoreML feature embedding 或 saliency-assisted ROI segmentation。
+
+測試時應能關閉 `Dynamic Depth`，只打開 `Feature Align`，觀察 HUD 中 `f` 與 `fc` 是否穩定跟隨視野中心內容。
+
+同一個 live viewport-center UV 也應用到 depth-track 路線。固定 `(0.5, 0.5)` 只代表影片正前方，不代表用戶頭部轉向後真正看的物體；在 VR180 場景裡，如果人物偏左或偏右，固定中心會讓 depth 長期讀到背景桌面或床，而不是用戶注視的主體。
+
 ## 9. 控制系統
 
 直接把 raw target offset 應用到畫面會造成跳動、呼吸感與疲勞。因此必須加入控制層。
@@ -868,6 +884,10 @@ Phase 0.9 回到自研 SBS renderer。先不做實時模型推理，而是把 5 
   - `Manual Trim` 是固定加法基線，不是自動深度係數。
   - `Depth Scale` 和 `Neutral` 用於把 relative-nearness 映射到 offset。
   - `Auto Gain` 作為自動深度 offset 的運行時倍率，只影響動態部分。
+  - `Near Pullback` 在中心 nearness 超過 `Pullback Start` 後，用 smoothstep
+    和低通濾波增加 projection radius，最多增加 `Pullback Max` 米，用於
+    近物體貼臉時主動拉遠渲染距離。它只依賴 depth track，可以在
+    `Dynamic Depth` offset 關閉時單獨測試。
   - renderer 每幀讀 AVPlayer time，對相鄰 depth samples 做時間插值。
   - 第一版固定取 grid 中心 UV `(0.5, 0.5)`，之後再接 headset pose /
     projection mapping。

@@ -13,7 +13,8 @@ struct ErosVisionPreviewApp: App {
             ContentView(renderControl: renderControl)
                 .environmentObject(appModel)
         }
-        .defaultSize(width: 500, height: 520)
+        .defaultSize(width: 760, height: 820)
+        .windowResizability(.contentSize)
 
         ImmersiveSpace(id: appModel.immersiveSpaceID) {
             CompositorLayer(configuration: ErosLayerConfiguration()) {

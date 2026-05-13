@@ -45,10 +45,12 @@ typedef struct
 typedef struct
 {
     matrix_float4x4 modelMatrix;
+    vector_float2 viewportCenter;
     float rightOffsetUV;
     float showAdjusted;
+    float showCrosshair;
     float _padding0;
-    float _padding1;
+    vector_float2 _padding1;
 } Uniforms;
 
 #endif

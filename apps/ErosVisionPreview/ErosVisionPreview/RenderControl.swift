@@ -5,6 +5,7 @@ struct RenderControlSnapshot: Sendable {
     var eyeWidth: Float
     var eyeHeight: Float
     var showAdjusted: Bool
+    var showCrosshair: Bool
     var projectionRadiusMeters: Float
     var videoURLString: String
     var videoRevision: Int
@@ -12,6 +13,18 @@ struct RenderControlSnapshot: Sendable {
     var dynamicDepthScalePx: Float
     var dynamicDepthGain: Float
     var dynamicDepthNeutral: Float
+    var depthFocusEnabled: Bool
+    var depthFocusStrength: Float
+    var depthFocusNearMeters: Float
+    var depthFocusFarMeters: Float
+    var depthFocusReferenceMeters: Float
+    var depthFocusMaxTargetPx: Float
+    var featureAlignEnabled: Bool
+    var featureAlignGain: Float
+    var featureAlignSearchPx: Float
+    var nearPullbackEnabled: Bool
+    var nearPullbackStart: Float
+    var nearPullbackMaxMeters: Float
     var viewportCenterX: Float
     var viewportCenterY: Float
     var depthTrack: DepthTrack?
@@ -42,6 +55,7 @@ final class RenderControl: @unchecked Sendable {
         eyeWidth: 1024.0,
         eyeHeight: 1024.0,
         showAdjusted: true,
+        showCrosshair: true,
         projectionRadiusMeters: 12.0,
         videoURLString: "",
         videoRevision: 0,
@@ -49,6 +63,18 @@ final class RenderControl: @unchecked Sendable {
         dynamicDepthScalePx: -96.0,
         dynamicDepthGain: 1.0,
         dynamicDepthNeutral: 0.5,
+        depthFocusEnabled: false,
+        depthFocusStrength: 0.55,
+        depthFocusNearMeters: 0.6,
+        depthFocusFarMeters: 12.0,
+        depthFocusReferenceMeters: 12.0,
+        depthFocusMaxTargetPx: 96.0,
+        featureAlignEnabled: false,
+        featureAlignGain: 1.0,
+        featureAlignSearchPx: 96.0,
+        nearPullbackEnabled: true,
+        nearPullbackStart: 0.78,
+        nearPullbackMaxMeters: 4.0,
         viewportCenterX: 0.5,
         viewportCenterY: 0.5,
         depthTrack: nil,
@@ -63,6 +89,7 @@ final class RenderControl: @unchecked Sendable {
         eyeWidth: Float,
         eyeHeight: Float,
         showAdjusted: Bool,
+        showCrosshair: Bool,
         projectionRadiusMeters: Float,
         videoURLString: String,
         videoRevision: Int,
@@ -70,6 +97,18 @@ final class RenderControl: @unchecked Sendable {
         dynamicDepthScalePx: Float,
         dynamicDepthGain: Float,
         dynamicDepthNeutral: Float,
+        depthFocusEnabled: Bool,
+        depthFocusStrength: Float,
+        depthFocusNearMeters: Float,
+        depthFocusFarMeters: Float,
+        depthFocusReferenceMeters: Float,
+        depthFocusMaxTargetPx: Float,
+        featureAlignEnabled: Bool,
+        featureAlignGain: Float,
+        featureAlignSearchPx: Float,
+        nearPullbackEnabled: Bool,
+        nearPullbackStart: Float,
+        nearPullbackMaxMeters: Float,
         viewportCenterX: Float,
         viewportCenterY: Float,
         depthTrack: DepthTrack?,
@@ -84,6 +123,7 @@ final class RenderControl: @unchecked Sendable {
             eyeWidth: max(1.0, eyeWidth),
             eyeHeight: max(1.0, eyeHeight),
             showAdjusted: showAdjusted,
+            showCrosshair: showCrosshair,
             projectionRadiusMeters: max(1.0, projectionRadiusMeters),
             videoURLString: videoURLString,
             videoRevision: videoRevision,
@@ -91,6 +131,18 @@ final class RenderControl: @unchecked Sendable {
             dynamicDepthScalePx: dynamicDepthScalePx,
             dynamicDepthGain: max(0.0, dynamicDepthGain),
             dynamicDepthNeutral: dynamicDepthNeutral,
+            depthFocusEnabled: depthFocusEnabled,
+            depthFocusStrength: min(1.0, max(0.0, depthFocusStrength)),
+            depthFocusNearMeters: max(0.1, depthFocusNearMeters),
+            depthFocusFarMeters: max(0.2, depthFocusFarMeters),
+            depthFocusReferenceMeters: max(0.2, depthFocusReferenceMeters),
+            depthFocusMaxTargetPx: max(0.0, depthFocusMaxTargetPx),
+            featureAlignEnabled: featureAlignEnabled,
+            featureAlignGain: max(0.0, featureAlignGain),
+            featureAlignSearchPx: min(256.0, max(8.0, featureAlignSearchPx)),
+            nearPullbackEnabled: nearPullbackEnabled,
+            nearPullbackStart: min(0.99, max(0.0, nearPullbackStart)),
+            nearPullbackMaxMeters: max(0.0, nearPullbackMaxMeters),
             viewportCenterX: min(1.0, max(0.0, viewportCenterX)),
             viewportCenterY: min(1.0, max(0.0, viewportCenterY)),
             depthTrack: depthTrack,

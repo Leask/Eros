@@ -18,6 +18,7 @@ final class AppModel: ObservableObject {
     @Published var immersiveSpaceState = ImmersiveSpaceState.closed
     @Published var offsetPx: Float = 0.0
     @Published var showAdjusted = true
+    @Published var showCrosshair = true
     @Published var projectionRadiusMeters: Float = 12.0
     @Published var eyeWidthPx: Float = 4096.0
     @Published var eyeHeightPx: Float = 4096.0
@@ -34,13 +35,33 @@ final class AppModel: ObservableObject {
     @Published var dynamicDepthScalePx: Float = -96.0
     @Published var dynamicDepthGain: Float = 1.0
     @Published var dynamicDepthNeutral: Float = 0.5
+    @Published var depthFocusEnabled = false
+    @Published var depthFocusStrength: Float = 0.55
+    @Published var depthFocusNearMeters: Float = 0.6
+    @Published var depthFocusFarMeters: Float = 12.0
+    @Published var depthFocusReferenceMeters: Float = 12.0
+    @Published var depthFocusMaxTargetPx: Float = 96.0
+    @Published var featureAlignEnabled = false
+    @Published var featureAlignGain: Float = 1.0
+    @Published var featureAlignSearchPx: Float = 96.0
+    @Published var nearPullbackEnabled = true
+    @Published var nearPullbackStart: Float = 0.78
+    @Published var nearPullbackMaxMeters: Float = 4.0
     @Published var viewportCenterX: Float = 0.5
     @Published var viewportCenterY: Float = 0.5
     @Published var playbackTimeS: Double = 0.0
     @Published var playbackDurationS: Double = 0.0
     @Published var centerNearness: Float?
+    @Published var depthFocusMeters: Float?
+    @Published var depthFocusTargetPx: Float = 0.0
+    @Published var depthFocusOffsetPx: Float = 0.0
+    @Published var observedDisparityPx: Float = 0.0
     @Published var dynamicOffsetPx: Float = 0.0
+    @Published var featureOffsetPx: Float = 0.0
+    @Published var featureConfidence: Float = 0.0
     @Published var effectiveOffsetPx: Float = 0.0
+    @Published var radiusPullbackMeters: Float = 0.0
+    @Published var effectiveRadiusMeters: Float = 12.0
     @Published var playbackPaused = false
     @Published var seekTimeS: Double = 0.0
     @Published var seekRevision = 0
@@ -93,6 +114,7 @@ final class AppModel: ObservableObject {
             eyeWidth: eyeWidthPx,
             eyeHeight: eyeHeightPx,
             showAdjusted: showAdjusted,
+            showCrosshair: showCrosshair,
             projectionRadiusMeters: projectionRadiusMeters,
             videoURLString: activeVideoURLString,
             videoRevision: videoRevision,
@@ -100,6 +122,18 @@ final class AppModel: ObservableObject {
             dynamicDepthScalePx: dynamicDepthScalePx,
             dynamicDepthGain: dynamicDepthGain,
             dynamicDepthNeutral: dynamicDepthNeutral,
+            depthFocusEnabled: depthFocusEnabled,
+            depthFocusStrength: depthFocusStrength,
+            depthFocusNearMeters: depthFocusNearMeters,
+            depthFocusFarMeters: depthFocusFarMeters,
+            depthFocusReferenceMeters: depthFocusReferenceMeters,
+            depthFocusMaxTargetPx: depthFocusMaxTargetPx,
+            featureAlignEnabled: featureAlignEnabled,
+            featureAlignGain: featureAlignGain,
+            featureAlignSearchPx: featureAlignSearchPx,
+            nearPullbackEnabled: nearPullbackEnabled,
+            nearPullbackStart: nearPullbackStart,
+            nearPullbackMaxMeters: nearPullbackMaxMeters,
             viewportCenterX: viewportCenterX,
             viewportCenterY: viewportCenterY,
             depthTrack: depthTrack,
@@ -198,15 +232,35 @@ final class AppModel: ObservableObject {
     func updatePlaybackTelemetry(
         timeS: Double,
         durationS: Double,
+        viewportCenterX: Float,
+        viewportCenterY: Float,
         centerNearness: Float?,
+        depthFocusMeters: Float?,
+        depthFocusTargetPx: Float,
+        depthFocusOffsetPx: Float,
+        observedDisparityPx: Float,
         dynamicOffsetPx: Float,
-        effectiveOffsetPx: Float
+        featureOffsetPx: Float,
+        featureConfidence: Float,
+        effectiveOffsetPx: Float,
+        radiusPullbackMeters: Float,
+        effectiveRadiusMeters: Float
     ) {
         playbackTimeS = max(0.0, timeS)
         playbackDurationS = max(0.0, durationS)
+        self.viewportCenterX = viewportCenterX
+        self.viewportCenterY = viewportCenterY
         self.centerNearness = centerNearness
+        self.depthFocusMeters = depthFocusMeters
+        self.depthFocusTargetPx = depthFocusTargetPx
+        self.depthFocusOffsetPx = depthFocusOffsetPx
+        self.observedDisparityPx = observedDisparityPx
         self.dynamicOffsetPx = dynamicOffsetPx
+        self.featureOffsetPx = featureOffsetPx
+        self.featureConfidence = featureConfidence
         self.effectiveOffsetPx = effectiveOffsetPx
+        self.radiusPullbackMeters = radiusPullbackMeters
+        self.effectiveRadiusMeters = effectiveRadiusMeters
     }
 
     private static func savedOrDefaultURL(

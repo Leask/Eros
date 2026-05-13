@@ -94,9 +94,24 @@ actor Renderer {
     var activeSeekRevision = 0
     var activePlaybackPaused: Bool?
     var smoothedDynamicOffsetPx: Float = 0.0
+    var smoothedDepthFocusOffsetPx: Float = 0.0
+    var smoothedFeatureOffsetPx: Float = 0.0
+    var smoothedRadiusPullbackMeters: Float = 0.0
+    var targetDepthFocusOffsetPx: Float = 0.0
+    var targetFeatureOffsetPx: Float = 0.0
+    var observedFeatureDisparityPx: Float = 0.0
+    var depthFocusMeters: Float?
+    var depthFocusTargetDisparityPx: Float = 0.0
+    var featureConfidence: Float = 0.0
+    var featureOffsetHistory = [Float]()
     var lastDynamicUpdateTimeS: TimeInterval?
+    var lastFeatureAlignmentUpdateTimeS: TimeInterval = 0.0
+    var lastReliableFeatureAlignmentTimeS: TimeInterval = 0.0
     var lastDepthLogBucket = Int.min
     var lastTelemetryUpdateTimeS: TimeInterval = 0.0
+    var liveViewportCenter = SIMD2<Float>(0.5, 0.5)
+    var hasLiveViewportCenter = false
+    let featureAlignmentEstimator = FeatureAlignmentEstimator()
     var perDrawableTarget = [LayerRenderer.Drawable.Target: DrawableTarget]()
     var loggedFirstFrame = false
 
@@ -243,6 +258,15 @@ actor Renderer {
         pipelineDescriptor.rasterSampleCount = device.erosRasterSampleCount
         pipelineDescriptor.colorAttachments[0].pixelFormat =
             layerRenderer.configuration.colorFormat
+        pipelineDescriptor.colorAttachments[0].isBlendingEnabled = true
+        pipelineDescriptor.colorAttachments[0].sourceRGBBlendFactor = .one
+        pipelineDescriptor.colorAttachments[0].destinationRGBBlendFactor =
+            .oneMinusSourceAlpha
+        pipelineDescriptor.colorAttachments[0].rgbBlendOperation = .add
+        pipelineDescriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
+        pipelineDescriptor.colorAttachments[0].destinationAlphaBlendFactor =
+            .oneMinusSourceAlpha
+        pipelineDescriptor.colorAttachments[0].alphaBlendOperation = .add
         pipelineDescriptor.depthAttachmentPixelFormat =
             layerRenderer.configuration.depthFormat
         pipelineDescriptor.maxVertexAmplificationCount =
@@ -389,24 +413,39 @@ actor Renderer {
     struct DynamicOffsetTelemetry {
         let playbackTimeS: Double
         let durationS: Double
+        let viewportCenterX: Float
+        let viewportCenterY: Float
         let centerNearness: Float?
+        let depthFocusMeters: Float?
+        let depthFocusTargetPx: Float
+        let depthFocusOffsetPx: Float
+        let observedDisparityPx: Float
         let dynamicOffsetPx: Float
+        let featureOffsetPx: Float
+        let featureConfidence: Float
         let effectiveOffsetPx: Float
+        let radiusPullbackMeters: Float
+        let effectiveRadiusMeters: Float
     }
 
     private func updateUniforms(
         _ snapshot: RenderControlSnapshot
     ) -> DynamicOffsetTelemetry {
-        let radius = snapshot.projectionRadiusMeters
-        let modelMatrix = matrix4x4Scale(radius, radius, radius)
         let telemetry = dynamicOffsetTelemetry(snapshot)
+        let radius = telemetry.effectiveRadiusMeters
+        let modelMatrix = matrix4x4Scale(radius, radius, radius)
 
         uniforms[0].modelMatrix = modelMatrix
+        uniforms[0].viewportCenter = SIMD2<Float>(
+            telemetry.viewportCenterX,
+            telemetry.viewportCenterY
+        )
         uniforms[0].rightOffsetUV =
             telemetry.effectiveOffsetPx / snapshot.eyeWidth
         uniforms[0].showAdjusted = snapshot.showAdjusted ? 1.0 : 0.0
+        uniforms[0].showCrosshair = snapshot.showCrosshair ? 1.0 : 0.0
         uniforms[0]._padding0 = 0.0
-        uniforms[0]._padding1 = 0.0
+        uniforms[0]._padding1 = SIMD2<Float>(0.0, 0.0)
         return telemetry
     }
 
@@ -439,7 +478,19 @@ actor Renderer {
         )
         activePlaybackPaused = snapshot.playbackPaused
         smoothedDynamicOffsetPx = 0.0
+        smoothedDepthFocusOffsetPx = 0.0
+        smoothedFeatureOffsetPx = 0.0
+        targetDepthFocusOffsetPx = 0.0
+        targetFeatureOffsetPx = 0.0
+        observedFeatureDisparityPx = 0.0
+        depthFocusMeters = nil
+        depthFocusTargetDisparityPx = 0.0
+        featureConfidence = 0.0
+        featureOffsetHistory.removeAll()
+        smoothedRadiusPullbackMeters = 0.0
         lastDynamicUpdateTimeS = nil
+        lastFeatureAlignmentUpdateTimeS = 0.0
+        lastReliableFeatureAlignmentTimeS = 0.0
     }
 
     private func applyPlaybackState(_ snapshot: RenderControlSnapshot) {
@@ -463,50 +514,84 @@ actor Renderer {
         if snapshot.depthTrackRevision != activeDepthTrackRevision {
             activeDepthTrackRevision = snapshot.depthTrackRevision
             smoothedDynamicOffsetPx = 0.0
+            smoothedDepthFocusOffsetPx = 0.0
+            targetDepthFocusOffsetPx = 0.0
+            depthFocusMeters = nil
+            depthFocusTargetDisparityPx = 0.0
+            smoothedRadiusPullbackMeters = 0.0
             lastDynamicUpdateTimeS = nil
             lastDepthLogBucket = Int.min
         }
         let playbackTimeS = videoProvider?.currentTimeSeconds ?? 0.0
         let durationS = videoProvider?.durationSeconds ?? 0.0
-        guard snapshot.dynamicDepthEnabled,
-              let depthTrack = snapshot.depthTrack,
-              !depthTrack.isEmpty,
-              let nearness = depthTrack.relativeNearness(
-                  at: playbackTimeS,
-                  centerX: snapshot.viewportCenterX,
-                  centerY: snapshot.viewportCenterY
-              ) else {
-            smoothedDynamicOffsetPx = 0.0
-            lastDynamicUpdateTimeS = nil
-            return DynamicOffsetTelemetry(
-                playbackTimeS: playbackTimeS,
-                durationS: durationS,
-                centerNearness: nil,
-                dynamicOffsetPx: 0.0,
-                effectiveOffsetPx: snapshot.offsetPx
-            )
-        }
-
-        let targetDynamicOffsetPx = (
-            nearness - snapshot.dynamicDepthNeutral
-        ) * snapshot.dynamicDepthScalePx * snapshot.dynamicDepthGain
+        var focusSnapshot = snapshot
+        let viewportCenter = currentViewportCenter(snapshot: snapshot)
+        focusSnapshot.viewportCenterX = viewportCenter.x
+        focusSnapshot.viewportCenterY = viewportCenter.y
+        let nearness = Self.centerNearness(
+            snapshot: focusSnapshot,
+            playbackTimeS: playbackTimeS
+        )
         let now = CACurrentMediaTime()
         let previous = lastDynamicUpdateTimeS ?? now
         let delta = max(0.0, min(0.2, now - previous))
         lastDynamicUpdateTimeS = now
         let alpha = Float(1.0 - exp(-delta / 0.45))
+
+        updateFeatureAlignmentTarget(snapshot: focusSnapshot, now: now)
+
+        let targetDynamicOffsetPx: Float
+        if snapshot.dynamicDepthEnabled, let nearness {
+            targetDynamicOffsetPx = (
+                nearness - snapshot.dynamicDepthNeutral
+            ) * snapshot.dynamicDepthScalePx * snapshot.dynamicDepthGain
+        } else {
+            targetDynamicOffsetPx = 0.0
+        }
+        let targetPullbackMeters: Float
+        if let nearness {
+            targetPullbackMeters = Self.nearPullbackMeters(
+                nearness: nearness,
+                snapshot: snapshot
+            )
+        } else {
+            targetPullbackMeters = 0.0
+        }
+        updateDepthFocusTarget(snapshot: snapshot, nearness: nearness)
         smoothedDynamicOffsetPx += (
             targetDynamicOffsetPx - smoothedDynamicOffsetPx
+        ) * alpha
+        smoothDepthFocusOffset(delta: delta)
+        smoothFeatureOffset(delta: delta)
+        smoothedRadiusPullbackMeters += (
+            targetPullbackMeters - smoothedRadiusPullbackMeters
         ) * alpha
 
         let bucket = Int(playbackTimeS / 5.0)
         if bucket != lastDepthLogBucket {
             lastDepthLogBucket = bucket
-            let effective = snapshot.offsetPx + smoothedDynamicOffsetPx
+            let effective = snapshot.offsetPx +
+                smoothedDynamicOffsetPx + smoothedDepthFocusOffsetPx +
+                smoothedFeatureOffsetPx
+            let depth = nearness.map {
+                String(format: "%.3f", $0)
+            } ?? "none"
+            let focusMeters = depthFocusMeters.map {
+                String(format: "%.2f", $0)
+            } ?? "none"
             print(
                 "ErosDebug: depth offset t=\(playbackTimeS) " +
-                "near=\(nearness) dynamic=\(smoothedDynamicOffsetPx) " +
+                "near=\(depth) " +
+                "z=\(focusMeters) " +
+                "uv=\(viewportCenter.x),\(viewportCenter.y) " +
+                "dynamic=\(smoothedDynamicOffsetPx) " +
+                "focus=\(smoothedDepthFocusOffsetPx) " +
+                "targetDisp=\(depthFocusTargetDisparityPx) " +
+                "observed=\(observedFeatureDisparityPx) " +
+                "feature=\(smoothedFeatureOffsetPx) " +
+                "featureConfidence=\(featureConfidence) " +
                 "gain=\(snapshot.dynamicDepthGain) " +
+                "pullback=\(smoothedRadiusPullbackMeters) " +
                 "effective=\(effective)"
             )
         }
@@ -514,10 +599,227 @@ actor Renderer {
         return DynamicOffsetTelemetry(
             playbackTimeS: playbackTimeS,
             durationS: durationS,
+            viewportCenterX: viewportCenter.x,
+            viewportCenterY: viewportCenter.y,
             centerNearness: nearness,
+            depthFocusMeters: depthFocusMeters,
+            depthFocusTargetPx: depthFocusTargetDisparityPx,
+            depthFocusOffsetPx: smoothedDepthFocusOffsetPx,
+            observedDisparityPx: observedFeatureDisparityPx,
             dynamicOffsetPx: smoothedDynamicOffsetPx,
-            effectiveOffsetPx: snapshot.offsetPx + smoothedDynamicOffsetPx
+            featureOffsetPx: smoothedFeatureOffsetPx,
+            featureConfidence: featureConfidence,
+            effectiveOffsetPx: snapshot.offsetPx +
+                smoothedDynamicOffsetPx + smoothedDepthFocusOffsetPx +
+                smoothedFeatureOffsetPx,
+            radiusPullbackMeters: smoothedRadiusPullbackMeters,
+            effectiveRadiusMeters: snapshot.projectionRadiusMeters +
+                smoothedRadiusPullbackMeters
         )
+    }
+
+    private func currentViewportCenter(
+        snapshot: RenderControlSnapshot
+    ) -> SIMD2<Float> {
+        guard hasLiveViewportCenter else {
+            return SIMD2<Float>(
+                snapshot.viewportCenterX,
+                snapshot.viewportCenterY
+            )
+        }
+        return liveViewportCenter
+    }
+
+    static func centerNearness(
+        snapshot: RenderControlSnapshot,
+        playbackTimeS: Double
+    ) -> Float? {
+        guard snapshot.dynamicDepthEnabled || snapshot.depthFocusEnabled ||
+              snapshot.nearPullbackEnabled,
+              let depthTrack = snapshot.depthTrack,
+              !depthTrack.isEmpty else {
+            return nil
+        }
+        return depthTrack.relativeNearness(
+            at: playbackTimeS,
+            centerX: snapshot.viewportCenterX,
+            centerY: snapshot.viewportCenterY
+        )
+    }
+
+    private func updateFeatureAlignmentTarget(
+        snapshot: RenderControlSnapshot,
+        now: TimeInterval
+    ) {
+        guard snapshot.featureAlignEnabled || snapshot.depthFocusEnabled else {
+            targetFeatureOffsetPx = 0.0
+            featureConfidence = 0.0
+            featureOffsetHistory.removeAll()
+            observedFeatureDisparityPx = 0.0
+            return
+        }
+        guard now - lastFeatureAlignmentUpdateTimeS >= 0.05 else {
+            return
+        }
+        lastFeatureAlignmentUpdateTimeS = now
+        guard let pixelBuffer = videoProvider?.currentPixelBuffer,
+              let estimate = featureAlignmentEstimator.estimate(
+                  pixelBuffer: pixelBuffer,
+                  snapshot: snapshot
+              ) else {
+            decayFeatureConfidence()
+            if now - lastReliableFeatureAlignmentTimeS > 1.2 {
+                targetFeatureOffsetPx *= 0.96
+            }
+            return
+        }
+        featureConfidence += (estimate.confidence - featureConfidence) * 0.25
+        guard estimate.confidence >= 0.18 else {
+            return
+        }
+
+        lastReliableFeatureAlignmentTimeS = now
+        featureOffsetHistory.append(estimate.offsetPx)
+        if featureOffsetHistory.count > 5 {
+            featureOffsetHistory.removeFirst(featureOffsetHistory.count - 5)
+        }
+
+        observedFeatureDisparityPx = Self.median(featureOffsetHistory)
+        let candidate = snapshot.featureAlignEnabled ?
+            observedFeatureDisparityPx * snapshot.featureAlignGain : 0.0
+        if abs(candidate - targetFeatureOffsetPx) >= 0.35 {
+            targetFeatureOffsetPx = candidate
+        }
+    }
+
+    private func updateDepthFocusTarget(
+        snapshot: RenderControlSnapshot,
+        nearness: Float?
+    ) {
+        guard let nearness,
+              let metrics = Self.depthFocusMetrics(
+                  nearness: nearness,
+                  snapshot: snapshot
+              ) else {
+            depthFocusMeters = nil
+            depthFocusTargetDisparityPx = 0.0
+            targetDepthFocusOffsetPx *= 0.96
+            return
+        }
+
+        depthFocusMeters = metrics.meters
+        depthFocusTargetDisparityPx = metrics.targetDisparityPx
+        guard snapshot.depthFocusEnabled else {
+            targetDepthFocusOffsetPx = 0.0
+            return
+        }
+        guard featureConfidence >= 0.18 else {
+            targetDepthFocusOffsetPx *= 0.98
+            return
+        }
+
+        targetDepthFocusOffsetPx = (
+            observedFeatureDisparityPx - metrics.targetDisparityPx
+        ) * snapshot.depthFocusStrength
+    }
+
+    private func smoothDepthFocusOffset(delta: TimeInterval) {
+        let alpha = Float(1.0 - exp(-delta / 0.6))
+        let wanted = smoothedDepthFocusOffsetPx +
+            (targetDepthFocusOffsetPx - smoothedDepthFocusOffsetPx) * alpha
+        let maxStep = Float(delta) * 90.0
+        let step = min(
+            maxStep,
+            max(-maxStep, wanted - smoothedDepthFocusOffsetPx)
+        )
+        smoothedDepthFocusOffsetPx += step
+        if abs(smoothedDepthFocusOffsetPx) < 0.03,
+           abs(targetDepthFocusOffsetPx) < 0.03 {
+            smoothedDepthFocusOffsetPx = 0.0
+        }
+    }
+
+    private func smoothFeatureOffset(delta: TimeInterval) {
+        let alpha = Float(1.0 - exp(-delta / 0.65))
+        let wanted = smoothedFeatureOffsetPx +
+            (targetFeatureOffsetPx - smoothedFeatureOffsetPx) * alpha
+        let maxStep = Float(delta) * 120.0
+        let step = min(
+            maxStep,
+            max(-maxStep, wanted - smoothedFeatureOffsetPx)
+        )
+        smoothedFeatureOffsetPx += step
+        if abs(smoothedFeatureOffsetPx) < 0.03,
+           abs(targetFeatureOffsetPx) < 0.03 {
+            smoothedFeatureOffsetPx = 0.0
+        }
+    }
+
+    private func decayFeatureConfidence() {
+        featureConfidence *= 0.92
+        if featureConfidence < 0.01 {
+            featureConfidence = 0.0
+        }
+    }
+
+    static func median(_ values: [Float]) -> Float {
+        guard !values.isEmpty else {
+            return 0.0
+        }
+        let sorted = values.sorted()
+        let middle = sorted.count / 2
+        if sorted.count.isMultiple(of: 2) {
+            return (sorted[middle - 1] + sorted[middle]) * 0.5
+        }
+        return sorted[middle]
+    }
+
+    struct DepthFocusMetrics {
+        let meters: Float
+        let targetDisparityPx: Float
+    }
+
+    static func depthFocusMetrics(
+        nearness: Float,
+        snapshot: RenderControlSnapshot
+    ) -> DepthFocusMetrics? {
+        let nearMeters = max(0.1, snapshot.depthFocusNearMeters)
+        let farMeters = max(nearMeters + 0.1, snapshot.depthFocusFarMeters)
+        let referenceMeters = max(0.2, snapshot.depthFocusReferenceMeters)
+        let clampedNearness = min(1.0, max(0.0, nearness))
+        let inverseNear = 1.0 / nearMeters
+        let inverseFar = 1.0 / farMeters
+        let inverseMeters = inverseFar +
+            (inverseNear - inverseFar) * clampedNearness
+        guard inverseMeters > 0.0 else {
+            return nil
+        }
+
+        let meters = 1.0 / inverseMeters
+        let radians = 0.063 * (inverseMeters - 1.0 / referenceMeters)
+        let pxPerRadian = snapshot.eyeWidth / Float.pi
+        let unclampedPx = radians * pxPerRadian
+        let maxTarget = max(0.0, snapshot.depthFocusMaxTargetPx)
+        let targetPx = min(maxTarget, max(-maxTarget, unclampedPx))
+        return DepthFocusMetrics(
+            meters: meters,
+            targetDisparityPx: targetPx
+        )
+    }
+
+    static func nearPullbackMeters(
+        nearness: Float,
+        snapshot: RenderControlSnapshot
+    ) -> Float {
+        guard snapshot.nearPullbackEnabled,
+              snapshot.nearPullbackMaxMeters > 0.0 else {
+            return 0.0
+        }
+        let denominator = max(0.01, 1.0 - snapshot.nearPullbackStart)
+        let linear = (nearness - snapshot.nearPullbackStart) / denominator
+        let clamped = min(1.0, max(0.0, linear))
+        let eased = clamped * clamped * (3.0 - 2.0 * clamped)
+        return eased * snapshot.nearPullbackMaxMeters
     }
 
     private func updatePlaybackTelemetry(
@@ -536,9 +838,19 @@ actor Renderer {
             appModel.updatePlaybackTelemetry(
                 timeS: telemetry.playbackTimeS,
                 durationS: telemetry.durationS,
+                viewportCenterX: telemetry.viewportCenterX,
+                viewportCenterY: telemetry.viewportCenterY,
                 centerNearness: telemetry.centerNearness,
+                depthFocusMeters: telemetry.depthFocusMeters,
+                depthFocusTargetPx: telemetry.depthFocusTargetPx,
+                depthFocusOffsetPx: telemetry.depthFocusOffsetPx,
+                observedDisparityPx: telemetry.observedDisparityPx,
                 dynamicOffsetPx: telemetry.dynamicOffsetPx,
-                effectiveOffsetPx: telemetry.effectiveOffsetPx
+                featureOffsetPx: telemetry.featureOffsetPx,
+                featureConfidence: telemetry.featureConfidence,
+                effectiveOffsetPx: telemetry.effectiveOffsetPx,
+                radiusPullbackMeters: telemetry.radiusPullbackMeters,
+                effectiveRadiusMeters: telemetry.effectiveRadiusMeters
             )
         }
     }
@@ -550,21 +862,30 @@ actor Renderer {
         let depth = telemetry.centerNearness.map {
             String(format: "%.3f", $0)
         } ?? "none"
+        let zMeters = telemetry.depthFocusMeters.map {
+            String(format: "%.2fm", $0)
+        } ?? "none"
         return String(
             format: (
-                "EROS | %@ %@/%@ | eff %.1f | trim %.1f | dyn %.1f | " +
-                "depth %@ | scale %.0f gain %.2f | neutral %.2f"
+                "EROS | %@ %@/%@ | z %@ n %@ uv %.2f,%.2f\n" +
+                "off %.1f=t%.1f+d%.1f+z%.1f+f%.1f | " +
+                "obs %.1f tgt %.1f fc%.2f"
             ),
             snapshot.playbackPaused ? "PAUSE" : "PLAY",
             Self.formatTime(telemetry.playbackTimeS),
             Self.formatTime(telemetry.durationS),
+            zMeters,
+            depth,
+            telemetry.viewportCenterX,
+            telemetry.viewportCenterY,
             telemetry.effectiveOffsetPx,
             snapshot.offsetPx,
             telemetry.dynamicOffsetPx,
-            depth,
-            snapshot.dynamicDepthScalePx,
-            snapshot.dynamicDepthGain,
-            snapshot.dynamicDepthNeutral
+            telemetry.depthFocusOffsetPx,
+            telemetry.featureOffsetPx,
+            telemetry.observedDisparityPx,
+            telemetry.depthFocusTargetPx,
+            telemetry.featureConfidence
         )
     }
 
@@ -652,6 +973,9 @@ actor Renderer {
         let time = drawable.frameTiming.presentationTime.timeInterval
         drawable.deviceAnchor = worldTracking.queryDeviceAnchor(
             atTimestamp: time
+        )
+        updateLiveViewportCenter(
+            anchorTransform: drawable.deviceAnchor?.originFromAnchorTransform
         )
 
         if perDrawableTarget[drawable.target] == nil {
@@ -778,6 +1102,31 @@ actor Renderer {
         drawable.encodePresent(commandBuffer: commandBuffer)
     }
 
+    private func updateLiveViewportCenter(anchorTransform: float4x4?) {
+        guard let anchorTransform else {
+            return
+        }
+        let forward = -simd_normalize(
+            SIMD3<Float>(
+                anchorTransform.columns.2.x,
+                anchorTransform.columns.2.y,
+                anchorTransform.columns.2.z
+            )
+        )
+        guard forward.x.isFinite,
+              forward.y.isFinite,
+              forward.z.isFinite else {
+            return
+        }
+        let yaw = atan2(forward.x, -forward.z)
+        let pitch = asin(min(1.0, max(-1.0, forward.y)))
+        liveViewportCenter = SIMD2<Float>(
+            min(1.0, max(0.0, yaw / Float.pi + 0.5)),
+            min(1.0, max(0.0, 0.5 - pitch / Float.pi))
+        )
+        hasLiveViewportCenter = true
+    }
+
     private func renderHUD(
         encoder: MTLRenderCommandEncoder,
         drawable: LayerRenderer.Drawable,
@@ -853,9 +1202,9 @@ actor Renderer {
             )
         )
 
-        let center = origin + forward * 2.2 + up * 0.28
-        let halfWidth: Float = 1.25
-        let halfHeight: Float = 0.13
+        let center = origin + forward * 2.8 + up * 0.32
+        let halfWidth: Float = 1.45
+        let halfHeight: Float = 0.2
         let topLeft = center - right * halfWidth + up * halfHeight
         let bottomLeft = center - right * halfWidth - up * halfHeight
         let bottomRight = center + right * halfWidth - up * halfHeight
@@ -917,6 +1266,7 @@ final class VideoTextureProvider {
     private let textureCache: CVMetalTextureCache
     private var currentCVTexture: CVMetalTexture?
     private var currentFrameTexture: MTLTexture?
+    private(set) var currentPixelBuffer: CVPixelBuffer?
     private var lastItemTimeS: Double = 0.0
     private var playbackPaused = false
 
@@ -1000,6 +1350,7 @@ final class VideoTextureProvider {
             return currentFrameTexture
         }
 
+        currentPixelBuffer = pixelBuffer
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
         var cvTexture: CVMetalTexture?
@@ -1059,9 +1410,276 @@ final class VideoTextureProvider {
     }
 }
 
+struct FeatureAlignmentEstimate {
+    let offsetPx: Float
+    let confidence: Float
+}
+
+final class FeatureAlignmentEstimator {
+    private let sampleColumns = 28
+    private let sampleRows = 20
+    private let windowWidthPx = 360
+    private let windowHeightPx = 240
+
+    func estimate(
+        pixelBuffer: CVPixelBuffer,
+        snapshot: RenderControlSnapshot
+    ) -> FeatureAlignmentEstimate? {
+        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
+        defer {
+            CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly)
+        }
+
+        guard let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) else {
+            return nil
+        }
+        let width = CVPixelBufferGetWidth(pixelBuffer)
+        let height = CVPixelBufferGetHeight(pixelBuffer)
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
+        let halfWidth = width / 2
+        guard halfWidth > windowWidthPx,
+              height > windowHeightPx else {
+            return nil
+        }
+
+        let centerX = Int(snapshot.viewportCenterX * Float(halfWidth))
+        let centerY = Int(snapshot.viewportCenterY * Float(height))
+        let maxShift = min(Int(snapshot.featureAlignSearchPx), halfWidth / 4)
+        let pixels = baseAddress.assumingMemoryBound(to: UInt8.self)
+        let context = MatchingContext(
+            pixels: pixels,
+            bytesPerRow: bytesPerRow,
+            halfWidth: halfWidth,
+            height: height,
+            centerX: min(halfWidth - 1, max(0, centerX)),
+            centerY: min(height - 1, max(0, centerY))
+        )
+
+        guard let coarse = bestShift(
+            context: context,
+            lowerBound: -maxShift,
+            upperBound: maxShift,
+            step: 4
+        ) else {
+            return nil
+        }
+        let fineLower = max(-maxShift, coarse.shift - 5)
+        let fineUpper = min(maxShift, coarse.shift + 5)
+        guard let fine = bestShift(
+            context: context,
+            lowerBound: fineLower,
+            upperBound: fineUpper,
+            step: 1
+        ) else {
+            return nil
+        }
+
+        let edgePenalty = abs(fine.shift) >= maxShift - 2 ? 0.5 : 1.0
+        let confidence = min(
+            1.0,
+            max(0.0, ((fine.score - 0.25) / 0.55) * edgePenalty)
+        )
+        guard confidence > 0.05 else {
+            return nil
+        }
+        let offsetPx = subpixelShift(
+            context: context,
+            shift: fine.shift,
+            score: fine.score,
+            lowerBound: -maxShift,
+            upperBound: maxShift
+        )
+        return FeatureAlignmentEstimate(
+            offsetPx: Float(offsetPx),
+            confidence: Float(confidence)
+        )
+    }
+
+    private struct MatchingContext {
+        let pixels: UnsafePointer<UInt8>
+        let bytesPerRow: Int
+        let halfWidth: Int
+        let height: Int
+        let centerX: Int
+        let centerY: Int
+    }
+
+    private func bestShift(
+        context: MatchingContext,
+        lowerBound: Int,
+        upperBound: Int,
+        step: Int
+    ) -> (shift: Int, score: Double)? {
+        var bestShift = 0
+        var bestScore = -Double.infinity
+        var shift = lowerBound
+        while shift <= upperBound {
+            let score = scoreShift(context: context, shift: shift)
+            if score > bestScore {
+                bestScore = score
+                bestShift = shift
+            }
+            shift += step
+        }
+        guard bestScore.isFinite else {
+            return nil
+        }
+        return (bestShift, bestScore)
+    }
+
+    private func subpixelShift(
+        context: MatchingContext,
+        shift: Int,
+        score: Double,
+        lowerBound: Int,
+        upperBound: Int
+    ) -> Double {
+        guard shift > lowerBound,
+              shift < upperBound else {
+            return Double(shift)
+        }
+        let leftScore = scoreShift(context: context, shift: shift - 1)
+        let rightScore = scoreShift(context: context, shift: shift + 1)
+        guard leftScore.isFinite,
+              rightScore.isFinite else {
+            return Double(shift)
+        }
+
+        let denominator = leftScore - 2.0 * score + rightScore
+        guard abs(denominator) > 1e-6 else {
+            return Double(shift)
+        }
+        let offset = 0.5 * (leftScore - rightScore) / denominator
+        guard offset.isFinite else {
+            return Double(shift)
+        }
+        return Double(shift) + min(0.5, max(-0.5, offset))
+    }
+
+    private func scoreShift(
+        context: MatchingContext,
+        shift: Int
+    ) -> Double {
+        let valueCount = sampleColumns * sampleRows * 3
+        var leftValues = [Double]()
+        var rightValues = [Double]()
+        leftValues.reserveCapacity(valueCount)
+        rightValues.reserveCapacity(valueCount)
+
+        for row in 0..<sampleRows {
+            let y = sampleCoordinate(
+                center: context.centerY,
+                size: windowHeightPx,
+                index: row,
+                count: sampleRows,
+                limit: context.height
+            )
+            for column in 0..<sampleColumns {
+                let eyeX = sampleCoordinate(
+                    center: context.centerX,
+                    size: windowWidthPx,
+                    index: column,
+                    count: sampleColumns,
+                    limit: context.halfWidth
+                )
+                let rightEyeX = eyeX + shift
+                guard rightEyeX >= 0, rightEyeX < context.halfWidth else {
+                    return -Double.infinity
+                }
+                appendFeature(
+                    context: context,
+                    x: eyeX,
+                    y: y,
+                    values: &leftValues
+                )
+                appendFeature(
+                    context: context,
+                    x: context.halfWidth + rightEyeX,
+                    y: y,
+                    values: &rightValues
+                )
+            }
+        }
+        return normalizedCorrelation(leftValues, rightValues)
+    }
+
+    private func sampleCoordinate(
+        center: Int,
+        size: Int,
+        index: Int,
+        count: Int,
+        limit: Int
+    ) -> Int {
+        let start = center - size / 2
+        let offset = (index * max(1, size - 1)) / max(1, count - 1)
+        return min(limit - 1, max(0, start + offset))
+    }
+
+    private func appendFeature(
+        context: MatchingContext,
+        x: Int,
+        y: Int,
+        values: inout [Double]
+    ) {
+        let center = gray(context: context, x: x, y: y)
+        let left = gray(context: context, x: max(0, x - 1), y: y)
+        let rightLimit = context.halfWidth * 2 - 1
+        let right = gray(context: context, x: min(rightLimit, x + 1), y: y)
+        let up = gray(context: context, x: x, y: max(0, y - 1))
+        let down = gray(
+            context: context,
+            x: x,
+            y: min(context.height - 1, y + 1)
+        )
+        values.append(center)
+        values.append((right - left) * 1.5)
+        values.append((down - up) * 1.5)
+    }
+
+    private func gray(
+        context: MatchingContext,
+        x: Int,
+        y: Int
+    ) -> Double {
+        let offset = y * context.bytesPerRow + x * 4
+        let blue = Double(context.pixels[offset])
+        let green = Double(context.pixels[offset + 1])
+        let red = Double(context.pixels[offset + 2])
+        return red * 0.299 + green * 0.587 + blue * 0.114
+    }
+
+    private func normalizedCorrelation(
+        _ leftValues: [Double],
+        _ rightValues: [Double]
+    ) -> Double {
+        guard leftValues.count == rightValues.count,
+              !leftValues.isEmpty else {
+            return -Double.infinity
+        }
+        let count = Double(leftValues.count)
+        let leftMean = leftValues.reduce(0.0, +) / count
+        let rightMean = rightValues.reduce(0.0, +) / count
+        var covariance = 0.0
+        var leftVariance = 0.0
+        var rightVariance = 0.0
+        for index in leftValues.indices {
+            let left = leftValues[index] - leftMean
+            let right = rightValues[index] - rightMean
+            covariance += left * right
+            leftVariance += left * left
+            rightVariance += right * right
+        }
+        let denominator = sqrt(leftVariance * rightVariance)
+        guard denominator > 1.0 else {
+            return -Double.infinity
+        }
+        return covariance / denominator
+    }
+}
+
 final class HUDTextureProvider {
     let width = 1536
-    let height = 160
+    let height = 256
     let texture: MTLTexture
     private var lastText = ""
 
@@ -1076,7 +1694,10 @@ final class HUDTextureProvider {
         descriptor.storageMode = .shared
         texture = device.makeTexture(descriptor: descriptor)!
         texture.label = "ErosHUDTexture"
-        update(text: "EROS HUD | VAC eff 0.0px | trim 0.0 | dyn 0.0 | depth none")
+        let initialText =
+            "EROS | PLAY 00:00/00:00 | z none n none uv 0.50,0.50\n" +
+            "off 0.0=t0.0+d0.0+z0.0+f0.0 | obs 0.0 tgt 0.0 fc0.00"
+        update(text: initialText)
     }
 
     func update(text: String) {
@@ -1110,7 +1731,7 @@ final class HUDTextureProvider {
                 height: CGFloat(height)
             )
             context.setFillColor(
-                CGColor(red: 0.01, green: 0.015, blue: 0.025, alpha: 1.0)
+                CGColor(red: 0.02, green: 0.025, blue: 0.035, alpha: 0.62)
             )
             context.addPath(
                 CGPath(
@@ -1122,7 +1743,7 @@ final class HUDTextureProvider {
             )
             context.fillPath()
             context.setFillColor(
-                CGColor(red: 0.25, green: 0.82, blue: 1.0, alpha: 1.0)
+                CGColor(red: 0.25, green: 0.82, blue: 1.0, alpha: 0.85)
             )
             context.fill(
                 CGRect(
@@ -1133,7 +1754,7 @@ final class HUDTextureProvider {
                 )
             )
 
-            let font = CTFontCreateWithName("Menlo" as CFString, 40.0, nil)
+            let font = CTFontCreateWithName("Menlo" as CFString, 34.0, nil)
             let color = CGColor(
                 red: 0.94,
                 green: 0.98,
@@ -1145,12 +1766,18 @@ final class HUDTextureProvider {
                 kCTForegroundColorAttributeName as NSAttributedString.Key:
                     color,
             ]
-            let line = CTLineCreateWithAttributedString(
-                NSAttributedString(string: text, attributes: attributes)
-            )
             context.textMatrix = .identity
-            context.textPosition = CGPoint(x: 32.0, y: 98.0)
-            CTLineDraw(line, context)
+            let lines = text.components(separatedBy: "\n").prefix(2)
+            for (index, lineText) in lines.enumerated() {
+                let line = CTLineCreateWithAttributedString(
+                    NSAttributedString(string: lineText, attributes: attributes)
+                )
+                context.textPosition = CGPoint(
+                    x: 36.0,
+                    y: index == 0 ? 150.0 : 86.0
+                )
+                CTLineDraw(line, context)
+            }
         }
 
         texture.replace(
