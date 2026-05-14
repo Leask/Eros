@@ -356,6 +356,30 @@ weighted median 比 average 更穩，能避免少量極端前景或背景把 off
 
 同一個 live viewport-center UV 也應用到 depth-track 路線。固定 `(0.5, 0.5)` 只代表影片正前方，不代表用戶頭部轉向後真正看的物體；在 VR180 場景裡，如果人物偏左或偏右，固定中心會讓 depth 長期讀到背景桌面或床，而不是用戶注視的主體。
 
+### 8.5 Stereo-grounded Disparity Controller
+
+最新方向不再把 monocular depth 的 `relative_nearness` 假裝成真實米制距離。更可靠的做法是用特徵匹配得到當前視野中心的實測左右眼視差，再用 depth track 作為可泛化的控制信號：
+
+```text
+d_pred = slope * focus_nearness + bias
+d_focus = blend(observed_disparity_px, d_pred)
+d_target = clamp(
+    d_focus * stereo_retention,
+    -comfort_limit_px,
+    comfort_limit_px
+)
+comfort_limit_px = comfort_limit_deg * eye_width_px / 180
+controller_offset = (d_focus - d_target) * correction_gain
+```
+
+這個模型有三個關鍵約束：
+
+- `observed_disparity_px` 不是要被歸零，而是作為當前 ROI 的真實立體視差信號。
+- `stereo_retention` 保留一部分視差，避免把畫面壓成 2D。
+- `comfort_limit_deg` 用視角上限限制殘餘視差，避免超出融合舒適區。
+
+`Depth Blend` 控制在線校準後的 depth prediction 參與比例；校準樣本只在 feature confidence 足夠高時加入。`Near Percentile` 在視野中心附近取較高 percentile，避免貼臉前景被局部背景 median 稀釋。
+
 ## 9. 控制系統
 
 直接把 raw target offset 應用到畫面會造成跳動、呼吸感與疲勞。因此必須加入控制層。
@@ -880,6 +904,8 @@ Phase 0.9 回到自研 SBS renderer。先不做實時模型推理，而是把 5 
 - `ErosVisionPreview` 已接入 depth-track 播放：
   - 新增 Depth Track URL 輸入與載入狀態。
   - 新增 `Dynamic Depth` toggle。
+  - 新增 `Disparity Ctrl` toggle，把 depth signal 和 live stereo feature
+    probe 結合成 stereo-grounded controller。
   - `Manual Trim` 保留原本 offset slider 的能力。
   - `Manual Trim` 是固定加法基線，不是自動深度係數。
   - `Depth Scale` 和 `Neutral` 用於把 relative-nearness 映射到 offset。
@@ -889,22 +915,25 @@ Phase 0.9 回到自研 SBS renderer。先不做實時模型推理，而是把 5 
     近物體貼臉時主動拉遠渲染距離。它只依賴 depth track，可以在
     `Dynamic Depth` offset 關閉時單獨測試。
   - renderer 每幀讀 AVPlayer time，對相鄰 depth samples 做時間插值。
-  - 第一版固定取 grid 中心 UV `(0.5, 0.5)`，之後再接 headset pose /
-    projection mapping。
+  - renderer 使用 headset pose 推出的 live viewport-center UV，不再固定
+    讀 grid 中心 `(0.5, 0.5)`。
   - 動態 offset 經過低通濾波後與 manual trim 相加。
   - 播放控制支持 progress seek 與 pause/resume。暫停後 AVPlayer time 停在
     當前畫面，但 renderer / HUD / dynamic depth controller 仍持續刷新，
     方便在同一個畫面上研究係數效果。
+  - `Disparity Ctrl` HUD 顯示 observed / predicted / target / residual
+    disparity，方便直接判斷補償是否保留合理 3D 視差。
 
 下一步：
 
-- 在真機上比較三種模式：
+- 在真機上比較四種模式：
   - fixed manual offset。
   - center-depth dynamic offset。
-  - depth-track dynamic offset + manual trim。
-- 如果中心固定版有效，再把 `(0.5, 0.5)` 換成由當前頭部方向 /
-  projection mesh 反推的 viewport center UV。
-- 增加畫面內 telemetry：當前 nearness、dynamic offset、effective offset。
+  - Disparity Ctrl + manual trim。
+  - Disparity Ctrl + Near Pullback。
+- 觀察 HUD 中 `obs / pred / tgt / res` 是否符合主觀融合效果。如果
+  `pred` 長期偏離 `obs`，下一步需要改進 depth-track normalization 或增加
+  更強的 stereo calibration window。
 
 Phase 0 MVP 暫不處理：
 

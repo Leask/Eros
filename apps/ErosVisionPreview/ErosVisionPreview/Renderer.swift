@@ -100,8 +100,12 @@ actor Renderer {
     var targetDepthFocusOffsetPx: Float = 0.0
     var targetFeatureOffsetPx: Float = 0.0
     var observedFeatureDisparityPx: Float = 0.0
-    var depthFocusMeters: Float?
+    var focusNearnessSignal: Float?
+    var focusDisparityPx: Float = 0.0
+    var predictedDisparityPx: Float = 0.0
     var depthFocusTargetDisparityPx: Float = 0.0
+    var residualDisparityPx: Float = 0.0
+    var disparityCalibration = DisparityCalibration()
     var featureConfidence: Float = 0.0
     var featureOffsetHistory = [Float]()
     var lastDynamicUpdateTimeS: TimeInterval?
@@ -416,10 +420,14 @@ actor Renderer {
         let viewportCenterX: Float
         let viewportCenterY: Float
         let centerNearness: Float?
-        let depthFocusMeters: Float?
+        let focusNearness: Float?
+        let predictedDisparityPx: Float
         let depthFocusTargetPx: Float
         let depthFocusOffsetPx: Float
         let observedDisparityPx: Float
+        let residualDisparityPx: Float
+        let calibrationSlope: Float
+        let calibrationBias: Float
         let dynamicOffsetPx: Float
         let featureOffsetPx: Float
         let featureConfidence: Float
@@ -483,8 +491,12 @@ actor Renderer {
         targetDepthFocusOffsetPx = 0.0
         targetFeatureOffsetPx = 0.0
         observedFeatureDisparityPx = 0.0
-        depthFocusMeters = nil
+        focusNearnessSignal = nil
+        focusDisparityPx = 0.0
+        predictedDisparityPx = 0.0
         depthFocusTargetDisparityPx = 0.0
+        residualDisparityPx = 0.0
+        disparityCalibration.reset()
         featureConfidence = 0.0
         featureOffsetHistory.removeAll()
         smoothedRadiusPullbackMeters = 0.0
@@ -516,8 +528,12 @@ actor Renderer {
             smoothedDynamicOffsetPx = 0.0
             smoothedDepthFocusOffsetPx = 0.0
             targetDepthFocusOffsetPx = 0.0
-            depthFocusMeters = nil
+            focusNearnessSignal = nil
+            focusDisparityPx = 0.0
+            predictedDisparityPx = 0.0
             depthFocusTargetDisparityPx = 0.0
+            residualDisparityPx = 0.0
+            disparityCalibration.reset()
             smoothedRadiusPullbackMeters = 0.0
             lastDynamicUpdateTimeS = nil
             lastDepthLogBucket = Int.min
@@ -529,6 +545,10 @@ actor Renderer {
         focusSnapshot.viewportCenterX = viewportCenter.x
         focusSnapshot.viewportCenterY = viewportCenter.y
         let nearness = Self.centerNearness(
+            snapshot: focusSnapshot,
+            playbackTimeS: playbackTimeS
+        )
+        let focusNearness = Self.focusNearness(
             snapshot: focusSnapshot,
             playbackTimeS: playbackTimeS
         )
@@ -549,19 +569,23 @@ actor Renderer {
             targetDynamicOffsetPx = 0.0
         }
         let targetPullbackMeters: Float
-        if let nearness {
+        if let pullbackNearness = focusNearness ?? nearness {
             targetPullbackMeters = Self.nearPullbackMeters(
-                nearness: nearness,
+                nearness: pullbackNearness,
                 snapshot: snapshot
             )
         } else {
             targetPullbackMeters = 0.0
         }
-        updateDepthFocusTarget(snapshot: snapshot, nearness: nearness)
+        updateDisparityControllerTarget(
+            snapshot: snapshot,
+            nearness: focusNearness ?? nearness
+        )
         smoothedDynamicOffsetPx += (
             targetDynamicOffsetPx - smoothedDynamicOffsetPx
         ) * alpha
         smoothDepthFocusOffset(delta: delta)
+        residualDisparityPx = focusDisparityPx - smoothedDepthFocusOffsetPx
         smoothFeatureOffset(delta: delta)
         smoothedRadiusPullbackMeters += (
             targetPullbackMeters - smoothedRadiusPullbackMeters
@@ -576,18 +600,20 @@ actor Renderer {
             let depth = nearness.map {
                 String(format: "%.3f", $0)
             } ?? "none"
-            let focusMeters = depthFocusMeters.map {
-                String(format: "%.2f", $0)
+            let focusNear = focusNearness.map {
+                String(format: "%.3f", $0)
             } ?? "none"
             print(
                 "ErosDebug: depth offset t=\(playbackTimeS) " +
                 "near=\(depth) " +
-                "z=\(focusMeters) " +
+                "focusNear=\(focusNear) " +
                 "uv=\(viewportCenter.x),\(viewportCenter.y) " +
                 "dynamic=\(smoothedDynamicOffsetPx) " +
                 "focus=\(smoothedDepthFocusOffsetPx) " +
                 "targetDisp=\(depthFocusTargetDisparityPx) " +
+                "predicted=\(predictedDisparityPx) " +
                 "observed=\(observedFeatureDisparityPx) " +
+                "residual=\(residualDisparityPx) " +
                 "feature=\(smoothedFeatureOffsetPx) " +
                 "featureConfidence=\(featureConfidence) " +
                 "gain=\(snapshot.dynamicDepthGain) " +
@@ -601,11 +627,15 @@ actor Renderer {
             durationS: durationS,
             viewportCenterX: viewportCenter.x,
             viewportCenterY: viewportCenter.y,
-            centerNearness: nearness,
-            depthFocusMeters: depthFocusMeters,
+            centerNearness: focusNearness ?? nearness,
+            focusNearness: focusNearness,
+            predictedDisparityPx: predictedDisparityPx,
             depthFocusTargetPx: depthFocusTargetDisparityPx,
             depthFocusOffsetPx: smoothedDepthFocusOffsetPx,
             observedDisparityPx: observedFeatureDisparityPx,
+            residualDisparityPx: residualDisparityPx,
+            calibrationSlope: disparityCalibration.coefficients.slope,
+            calibrationBias: disparityCalibration.coefficients.bias,
             dynamicOffsetPx: smoothedDynamicOffsetPx,
             featureOffsetPx: smoothedFeatureOffsetPx,
             featureConfidence: featureConfidence,
@@ -634,8 +664,7 @@ actor Renderer {
         snapshot: RenderControlSnapshot,
         playbackTimeS: Double
     ) -> Float? {
-        guard snapshot.dynamicDepthEnabled || snapshot.depthFocusEnabled ||
-              snapshot.nearPullbackEnabled,
+        guard snapshot.dynamicDepthEnabled || snapshot.nearPullbackEnabled,
               let depthTrack = snapshot.depthTrack,
               !depthTrack.isEmpty else {
             return nil
@@ -644,6 +673,24 @@ actor Renderer {
             at: playbackTimeS,
             centerX: snapshot.viewportCenterX,
             centerY: snapshot.viewportCenterY
+        )
+    }
+
+    static func focusNearness(
+        snapshot: RenderControlSnapshot,
+        playbackTimeS: Double
+    ) -> Float? {
+        guard snapshot.depthFocusEnabled || snapshot.nearPullbackEnabled,
+              let depthTrack = snapshot.depthTrack,
+              !depthTrack.isEmpty else {
+            return nil
+        }
+        return depthTrack.focusNearness(
+            at: playbackTimeS,
+            centerX: snapshot.viewportCenterX,
+            centerY: snapshot.viewportCenterY,
+            radius: 2,
+            percentile: snapshot.disparityNearPercentile
         )
     }
 
@@ -692,35 +739,73 @@ actor Renderer {
         }
     }
 
-    private func updateDepthFocusTarget(
+    private func updateDisparityControllerTarget(
         snapshot: RenderControlSnapshot,
         nearness: Float?
     ) {
-        guard let nearness,
-              let metrics = Self.depthFocusMetrics(
-                  nearness: nearness,
-                  snapshot: snapshot
-              ) else {
-            depthFocusMeters = nil
+        guard let nearness else {
+            focusNearnessSignal = nil
+            focusDisparityPx = 0.0
+            predictedDisparityPx = 0.0
             depthFocusTargetDisparityPx = 0.0
+            residualDisparityPx = 0.0
             targetDepthFocusOffsetPx *= 0.96
             return
         }
 
-        depthFocusMeters = metrics.meters
-        depthFocusTargetDisparityPx = metrics.targetDisparityPx
+        focusNearnessSignal = nearness
+        updateDisparityCalibration(nearness: nearness, snapshot: snapshot)
+        let prediction = disparityCalibration.predict(nearness)
+        predictedDisparityPx = prediction ?? observedFeatureDisparityPx
+
+        let predictionWeight = prediction == nil ? 0.0 :
+            snapshot.disparityDepthBlend * disparityCalibration.confidence
+        let observationWeight = featureConfidence >= 0.18 ?
+            1.0 - predictionWeight : 0.0
+        let totalWeight = predictionWeight + observationWeight
+        let focusDisparityPx: Float
+        if totalWeight > 0.0 {
+            focusDisparityPx = (
+                observedFeatureDisparityPx * observationWeight +
+                predictedDisparityPx * predictionWeight
+            ) / totalWeight
+        } else {
+            focusDisparityPx = 0.0
+        }
+        self.focusDisparityPx = focusDisparityPx
+
+        let retained = focusDisparityPx * snapshot.disparityRetention
+        let comfortLimitPx = Self.comfortLimitPx(snapshot: snapshot)
+        let targetPx = min(comfortLimitPx, max(-comfortLimitPx, retained))
+        depthFocusTargetDisparityPx = targetPx
+        residualDisparityPx = focusDisparityPx - smoothedDepthFocusOffsetPx
         guard snapshot.depthFocusEnabled else {
             targetDepthFocusOffsetPx = 0.0
             return
         }
-        guard featureConfidence >= 0.18 else {
+        guard totalWeight > 0.0 else {
             targetDepthFocusOffsetPx *= 0.98
             return
         }
 
         targetDepthFocusOffsetPx = (
-            observedFeatureDisparityPx - metrics.targetDisparityPx
+            focusDisparityPx - targetPx
         ) * snapshot.depthFocusStrength
+    }
+
+    private func updateDisparityCalibration(
+        nearness: Float,
+        snapshot: RenderControlSnapshot
+    ) {
+        guard snapshot.depthFocusEnabled,
+              featureConfidence >= 0.35 else {
+            return
+        }
+        disparityCalibration.add(
+            x: nearness,
+            y: observedFeatureDisparityPx,
+            weight: featureConfidence
+        )
     }
 
     private func smoothDepthFocusOffset(delta: TimeInterval) {
@@ -774,37 +859,9 @@ actor Renderer {
         return sorted[middle]
     }
 
-    struct DepthFocusMetrics {
-        let meters: Float
-        let targetDisparityPx: Float
-    }
-
-    static func depthFocusMetrics(
-        nearness: Float,
-        snapshot: RenderControlSnapshot
-    ) -> DepthFocusMetrics? {
-        let nearMeters = max(0.1, snapshot.depthFocusNearMeters)
-        let farMeters = max(nearMeters + 0.1, snapshot.depthFocusFarMeters)
-        let referenceMeters = max(0.2, snapshot.depthFocusReferenceMeters)
-        let clampedNearness = min(1.0, max(0.0, nearness))
-        let inverseNear = 1.0 / nearMeters
-        let inverseFar = 1.0 / farMeters
-        let inverseMeters = inverseFar +
-            (inverseNear - inverseFar) * clampedNearness
-        guard inverseMeters > 0.0 else {
-            return nil
-        }
-
-        let meters = 1.0 / inverseMeters
-        let radians = 0.063 * (inverseMeters - 1.0 / referenceMeters)
-        let pxPerRadian = snapshot.eyeWidth / Float.pi
-        let unclampedPx = radians * pxPerRadian
-        let maxTarget = max(0.0, snapshot.depthFocusMaxTargetPx)
-        let targetPx = min(maxTarget, max(-maxTarget, unclampedPx))
-        return DepthFocusMetrics(
-            meters: meters,
-            targetDisparityPx: targetPx
-        )
+    static func comfortLimitPx(snapshot: RenderControlSnapshot) -> Float {
+        let degrees = max(0.1, snapshot.disparityComfortDeg)
+        return snapshot.eyeWidth * degrees / 180.0
     }
 
     static func nearPullbackMeters(
@@ -841,10 +898,13 @@ actor Renderer {
                 viewportCenterX: telemetry.viewportCenterX,
                 viewportCenterY: telemetry.viewportCenterY,
                 centerNearness: telemetry.centerNearness,
-                depthFocusMeters: telemetry.depthFocusMeters,
                 depthFocusTargetPx: telemetry.depthFocusTargetPx,
                 depthFocusOffsetPx: telemetry.depthFocusOffsetPx,
                 observedDisparityPx: telemetry.observedDisparityPx,
+                predictedDisparityPx: telemetry.predictedDisparityPx,
+                residualDisparityPx: telemetry.residualDisparityPx,
+                disparityCalibrationSlope: telemetry.calibrationSlope,
+                disparityCalibrationBias: telemetry.calibrationBias,
                 dynamicOffsetPx: telemetry.dynamicOffsetPx,
                 featureOffsetPx: telemetry.featureOffsetPx,
                 featureConfidence: telemetry.featureConfidence,
@@ -862,19 +922,15 @@ actor Renderer {
         let depth = telemetry.centerNearness.map {
             String(format: "%.3f", $0)
         } ?? "none"
-        let zMeters = telemetry.depthFocusMeters.map {
-            String(format: "%.2fm", $0)
-        } ?? "none"
         return String(
             format: (
-                "EROS | %@ %@/%@ | z %@ n %@ uv %.2f,%.2f\n" +
-                "off %.1f=t%.1f+d%.1f+z%.1f+f%.1f | " +
-                "obs %.1f tgt %.1f fc%.2f"
+                "EROS | %@ %@/%@ | n %@ uv %.2f,%.2f\n" +
+                "off %.1f=t%.1f+d%.1f+dc%.1f+f%.1f | " +
+                "obs %.1f pred %.1f tgt %.1f res %.1f"
             ),
             snapshot.playbackPaused ? "PAUSE" : "PLAY",
             Self.formatTime(telemetry.playbackTimeS),
             Self.formatTime(telemetry.durationS),
-            zMeters,
             depth,
             telemetry.viewportCenterX,
             telemetry.viewportCenterY,
@@ -884,8 +940,9 @@ actor Renderer {
             telemetry.depthFocusOffsetPx,
             telemetry.featureOffsetPx,
             telemetry.observedDisparityPx,
+            telemetry.predictedDisparityPx,
             telemetry.depthFocusTargetPx,
-            telemetry.featureConfidence
+            telemetry.residualDisparityPx
         )
     }
 
@@ -1415,6 +1472,69 @@ struct FeatureAlignmentEstimate {
     let confidence: Float
 }
 
+struct DisparityCalibration {
+    private(set) var weight: Float = 0.0
+    private(set) var sumX: Float = 0.0
+    private(set) var sumY: Float = 0.0
+    private(set) var sumXX: Float = 0.0
+    private(set) var sumXY: Float = 0.0
+
+    var coefficients: (slope: Float, bias: Float) {
+        guard weight >= 3.0 else {
+            return (0.0, 0.0)
+        }
+        let meanX = sumX / weight
+        let meanY = sumY / weight
+        let variance = sumXX - sumX * meanX
+        guard abs(variance) > 1e-4 else {
+            return (0.0, meanY)
+        }
+        let covariance = sumXY - sumX * meanY
+        let slope = covariance / variance
+        let bias = meanY - slope * meanX
+        return (slope, bias)
+    }
+
+    var confidence: Float {
+        min(1.0, max(0.0, weight / 18.0))
+    }
+
+    mutating func add(x: Float, y: Float, weight sampleWeight: Float) {
+        let w = min(1.0, max(0.0, sampleWeight))
+        guard w > 0.0, x.isFinite, y.isFinite else {
+            return
+        }
+        let decay: Float = 0.995
+        weight *= decay
+        sumX *= decay
+        sumY *= decay
+        sumXX *= decay
+        sumXY *= decay
+
+        weight += w
+        sumX += x * w
+        sumY += y * w
+        sumXX += x * x * w
+        sumXY += x * y * w
+    }
+
+    func predict(_ x: Float) -> Float? {
+        guard weight >= 3.0, confidence > 0.05, x.isFinite else {
+            return nil
+        }
+        let coefficients = coefficients
+        return coefficients.slope * x + coefficients.bias
+    }
+
+    mutating func reset() {
+        weight = 0.0
+        sumX = 0.0
+        sumY = 0.0
+        sumXX = 0.0
+        sumXY = 0.0
+    }
+}
+
 final class FeatureAlignmentEstimator {
     private let sampleColumns = 28
     private let sampleRows = 20
@@ -1695,8 +1815,9 @@ final class HUDTextureProvider {
         texture = device.makeTexture(descriptor: descriptor)!
         texture.label = "ErosHUDTexture"
         let initialText =
-            "EROS | PLAY 00:00/00:00 | z none n none uv 0.50,0.50\n" +
-            "off 0.0=t0.0+d0.0+z0.0+f0.0 | obs 0.0 tgt 0.0 fc0.00"
+            "EROS | PLAY 00:00/00:00 | n none uv 0.50,0.50\n" +
+            "off 0.0=t0.0+d0.0+dc0.0+f0.0 | " +
+            "obs 0.0 pred 0.0 tgt 0.0 res 0.0"
         update(text: initialText)
     }
 

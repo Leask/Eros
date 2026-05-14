@@ -48,7 +48,7 @@ struct ContentView: View {
             HStack(spacing: 18) {
                 Toggle("Feature Align", isOn: featureAlignEnabledBinding)
                     .toggleStyle(.switch)
-                Toggle("Depth Focus", isOn: depthFocusEnabledBinding)
+                Toggle("Disparity Ctrl", isOn: depthFocusEnabledBinding)
                     .toggleStyle(.switch)
                 Toggle("Near Pullback", isOn: nearPullbackEnabledBinding)
                     .toggleStyle(.switch)
@@ -67,7 +67,7 @@ struct ContentView: View {
                     step: 1.0
                 )
                 labeledSlider(
-                    title: "Focus Strength",
+                    title: "Correction Gain",
                     valueText: Self.formatFloat(
                         appModel.depthFocusStrength,
                         "%.2fx"
@@ -77,44 +77,44 @@ struct ContentView: View {
                     step: 0.05
                 )
                 labeledSlider(
-                    title: "Near Z",
+                    title: "Stereo Retention",
                     valueText: Self.formatFloat(
-                        appModel.depthFocusNearMeters,
-                        "%.1f m"
+                        appModel.disparityRetention,
+                        "%.2f"
                     ),
-                    value: depthFocusNearBinding,
-                    range: 0.3...3.0,
-                    step: 0.1
+                    value: disparityRetentionBinding,
+                    range: 0.0...1.0,
+                    step: 0.05
                 )
                 labeledSlider(
-                    title: "Far Z",
+                    title: "Comfort Limit",
                     valueText: Self.formatFloat(
-                        appModel.depthFocusFarMeters,
-                        "%.1f m"
+                        appModel.disparityComfortDeg,
+                        "%.2f deg"
                     ),
-                    value: depthFocusFarBinding,
-                    range: 3.0...40.0,
-                    step: 0.5
+                    value: disparityComfortBinding,
+                    range: 0.25...2.5,
+                    step: 0.05
                 )
                 labeledSlider(
-                    title: "Reference Z",
+                    title: "Depth Blend",
                     valueText: Self.formatFloat(
-                        appModel.depthFocusReferenceMeters,
-                        "%.1f m"
+                        appModel.disparityDepthBlend,
+                        "%.2f"
                     ),
-                    value: depthFocusReferenceBinding,
-                    range: 1.0...40.0,
-                    step: 0.5
+                    value: disparityDepthBlendBinding,
+                    range: 0.0...1.0,
+                    step: 0.05
                 )
                 labeledSlider(
-                    title: "Max Residual",
+                    title: "Near Percentile",
                     valueText: Self.formatFloat(
-                        appModel.depthFocusMaxTargetPx,
-                        "%.0f px"
+                        appModel.disparityNearPercentile,
+                        "%.2f"
                     ),
-                    value: depthFocusMaxTargetBinding,
-                    range: 0.0...180.0,
-                    step: 4.0
+                    value: disparityNearPercentileBinding,
+                    range: 0.50...0.98,
+                    step: 0.01
                 )
                 labeledSlider(
                     title: "Feature Gain",
@@ -471,41 +471,41 @@ struct ContentView: View {
         )
     }
 
-    private var depthFocusNearBinding: Binding<Double> {
+    private var disparityRetentionBinding: Binding<Double> {
         Binding(
-            get: { Double(appModel.depthFocusNearMeters) },
+            get: { Double(appModel.disparityRetention) },
             set: { value in
-                appModel.depthFocusNearMeters = Float(value)
+                appModel.disparityRetention = Float(value)
                 appModel.sync(to: renderControl)
             }
         )
     }
 
-    private var depthFocusFarBinding: Binding<Double> {
+    private var disparityComfortBinding: Binding<Double> {
         Binding(
-            get: { Double(appModel.depthFocusFarMeters) },
+            get: { Double(appModel.disparityComfortDeg) },
             set: { value in
-                appModel.depthFocusFarMeters = Float(value)
+                appModel.disparityComfortDeg = Float(value)
                 appModel.sync(to: renderControl)
             }
         )
     }
 
-    private var depthFocusReferenceBinding: Binding<Double> {
+    private var disparityDepthBlendBinding: Binding<Double> {
         Binding(
-            get: { Double(appModel.depthFocusReferenceMeters) },
+            get: { Double(appModel.disparityDepthBlend) },
             set: { value in
-                appModel.depthFocusReferenceMeters = Float(value)
+                appModel.disparityDepthBlend = Float(value)
                 appModel.sync(to: renderControl)
             }
         )
     }
 
-    private var depthFocusMaxTargetBinding: Binding<Double> {
+    private var disparityNearPercentileBinding: Binding<Double> {
         Binding(
-            get: { Double(appModel.depthFocusMaxTargetPx) },
+            get: { Double(appModel.disparityNearPercentile) },
             set: { value in
-                appModel.depthFocusMaxTargetPx = Float(value)
+                appModel.disparityNearPercentile = Float(value)
                 appModel.sync(to: renderControl)
             }
         )

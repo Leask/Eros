@@ -37,10 +37,10 @@ final class AppModel: ObservableObject {
     @Published var dynamicDepthNeutral: Float = 0.5
     @Published var depthFocusEnabled = false
     @Published var depthFocusStrength: Float = 0.55
-    @Published var depthFocusNearMeters: Float = 0.6
-    @Published var depthFocusFarMeters: Float = 12.0
-    @Published var depthFocusReferenceMeters: Float = 12.0
-    @Published var depthFocusMaxTargetPx: Float = 96.0
+    @Published var disparityRetention: Float = 0.6
+    @Published var disparityComfortDeg: Float = 1.2
+    @Published var disparityDepthBlend: Float = 0.35
+    @Published var disparityNearPercentile: Float = 0.85
     @Published var featureAlignEnabled = false
     @Published var featureAlignGain: Float = 1.0
     @Published var featureAlignSearchPx: Float = 96.0
@@ -52,10 +52,13 @@ final class AppModel: ObservableObject {
     @Published var playbackTimeS: Double = 0.0
     @Published var playbackDurationS: Double = 0.0
     @Published var centerNearness: Float?
-    @Published var depthFocusMeters: Float?
     @Published var depthFocusTargetPx: Float = 0.0
     @Published var depthFocusOffsetPx: Float = 0.0
     @Published var observedDisparityPx: Float = 0.0
+    @Published var predictedDisparityPx: Float = 0.0
+    @Published var residualDisparityPx: Float = 0.0
+    @Published var disparityCalibrationSlope: Float = 0.0
+    @Published var disparityCalibrationBias: Float = 0.0
     @Published var dynamicOffsetPx: Float = 0.0
     @Published var featureOffsetPx: Float = 0.0
     @Published var featureConfidence: Float = 0.0
@@ -124,10 +127,10 @@ final class AppModel: ObservableObject {
             dynamicDepthNeutral: dynamicDepthNeutral,
             depthFocusEnabled: depthFocusEnabled,
             depthFocusStrength: depthFocusStrength,
-            depthFocusNearMeters: depthFocusNearMeters,
-            depthFocusFarMeters: depthFocusFarMeters,
-            depthFocusReferenceMeters: depthFocusReferenceMeters,
-            depthFocusMaxTargetPx: depthFocusMaxTargetPx,
+            disparityRetention: disparityRetention,
+            disparityComfortDeg: disparityComfortDeg,
+            disparityDepthBlend: disparityDepthBlend,
+            disparityNearPercentile: disparityNearPercentile,
             featureAlignEnabled: featureAlignEnabled,
             featureAlignGain: featureAlignGain,
             featureAlignSearchPx: featureAlignSearchPx,
@@ -235,10 +238,13 @@ final class AppModel: ObservableObject {
         viewportCenterX: Float,
         viewportCenterY: Float,
         centerNearness: Float?,
-        depthFocusMeters: Float?,
         depthFocusTargetPx: Float,
         depthFocusOffsetPx: Float,
         observedDisparityPx: Float,
+        predictedDisparityPx: Float,
+        residualDisparityPx: Float,
+        disparityCalibrationSlope: Float,
+        disparityCalibrationBias: Float,
         dynamicOffsetPx: Float,
         featureOffsetPx: Float,
         featureConfidence: Float,
@@ -251,10 +257,13 @@ final class AppModel: ObservableObject {
         self.viewportCenterX = viewportCenterX
         self.viewportCenterY = viewportCenterY
         self.centerNearness = centerNearness
-        self.depthFocusMeters = depthFocusMeters
         self.depthFocusTargetPx = depthFocusTargetPx
         self.depthFocusOffsetPx = depthFocusOffsetPx
         self.observedDisparityPx = observedDisparityPx
+        self.predictedDisparityPx = predictedDisparityPx
+        self.residualDisparityPx = residualDisparityPx
+        self.disparityCalibrationSlope = disparityCalibrationSlope
+        self.disparityCalibrationBias = disparityCalibrationBias
         self.dynamicOffsetPx = dynamicOffsetPx
         self.featureOffsetPx = featureOffsetPx
         self.featureConfidence = featureConfidence

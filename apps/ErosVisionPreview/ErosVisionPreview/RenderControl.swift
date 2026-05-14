@@ -15,10 +15,10 @@ struct RenderControlSnapshot: Sendable {
     var dynamicDepthNeutral: Float
     var depthFocusEnabled: Bool
     var depthFocusStrength: Float
-    var depthFocusNearMeters: Float
-    var depthFocusFarMeters: Float
-    var depthFocusReferenceMeters: Float
-    var depthFocusMaxTargetPx: Float
+    var disparityRetention: Float
+    var disparityComfortDeg: Float
+    var disparityDepthBlend: Float
+    var disparityNearPercentile: Float
     var featureAlignEnabled: Bool
     var featureAlignGain: Float
     var featureAlignSearchPx: Float
@@ -65,10 +65,10 @@ final class RenderControl: @unchecked Sendable {
         dynamicDepthNeutral: 0.5,
         depthFocusEnabled: false,
         depthFocusStrength: 0.55,
-        depthFocusNearMeters: 0.6,
-        depthFocusFarMeters: 12.0,
-        depthFocusReferenceMeters: 12.0,
-        depthFocusMaxTargetPx: 96.0,
+        disparityRetention: 0.6,
+        disparityComfortDeg: 1.2,
+        disparityDepthBlend: 0.35,
+        disparityNearPercentile: 0.85,
         featureAlignEnabled: false,
         featureAlignGain: 1.0,
         featureAlignSearchPx: 96.0,
@@ -99,10 +99,10 @@ final class RenderControl: @unchecked Sendable {
         dynamicDepthNeutral: Float,
         depthFocusEnabled: Bool,
         depthFocusStrength: Float,
-        depthFocusNearMeters: Float,
-        depthFocusFarMeters: Float,
-        depthFocusReferenceMeters: Float,
-        depthFocusMaxTargetPx: Float,
+        disparityRetention: Float,
+        disparityComfortDeg: Float,
+        disparityDepthBlend: Float,
+        disparityNearPercentile: Float,
         featureAlignEnabled: Bool,
         featureAlignGain: Float,
         featureAlignSearchPx: Float,
@@ -133,10 +133,13 @@ final class RenderControl: @unchecked Sendable {
             dynamicDepthNeutral: dynamicDepthNeutral,
             depthFocusEnabled: depthFocusEnabled,
             depthFocusStrength: min(1.0, max(0.0, depthFocusStrength)),
-            depthFocusNearMeters: max(0.1, depthFocusNearMeters),
-            depthFocusFarMeters: max(0.2, depthFocusFarMeters),
-            depthFocusReferenceMeters: max(0.2, depthFocusReferenceMeters),
-            depthFocusMaxTargetPx: max(0.0, depthFocusMaxTargetPx),
+            disparityRetention: min(1.0, max(0.0, disparityRetention)),
+            disparityComfortDeg: min(3.0, max(0.1, disparityComfortDeg)),
+            disparityDepthBlend: min(1.0, max(0.0, disparityDepthBlend)),
+            disparityNearPercentile: min(
+                0.98,
+                max(0.5, disparityNearPercentile)
+            ),
             featureAlignEnabled: featureAlignEnabled,
             featureAlignGain: max(0.0, featureAlignGain),
             featureAlignSearchPx: min(256.0, max(8.0, featureAlignSearchPx)),

@@ -11,20 +11,48 @@ struct DepthTrack: Sendable {
     func relativeNearness(at timeS: Double, centerX: Float, centerY: Float)
         -> Float?
     {
+        focusNearness(
+            at: timeS,
+            centerX: centerX,
+            centerY: centerY,
+            radius: 0,
+            percentile: 0.5
+        )
+    }
+
+    func focusNearness(
+        at timeS: Double,
+        centerX: Float,
+        centerY: Float,
+        radius: Int,
+        percentile: Float
+    ) -> Float? {
         guard !samples.isEmpty else {
             return nil
         }
         if samples.count == 1 {
-            return samples[0].relativeNearness(centerX: centerX, centerY: centerY)
+            return samples[0].focusNearness(
+                centerX: centerX,
+                centerY: centerY,
+                radius: radius,
+                percentile: percentile
+            )
         }
 
         if timeS <= samples[0].timeS {
-            return samples[0].relativeNearness(centerX: centerX, centerY: centerY)
+            return samples[0].focusNearness(
+                centerX: centerX,
+                centerY: centerY,
+                radius: radius,
+                percentile: percentile
+            )
         }
         if timeS >= samples[samples.count - 1].timeS {
-            return samples[samples.count - 1].relativeNearness(
+            return samples[samples.count - 1].focusNearness(
                 centerX: centerX,
-                centerY: centerY
+                centerY: centerY,
+                radius: radius,
+                percentile: percentile
             )
         }
 
@@ -41,12 +69,16 @@ struct DepthTrack: Sendable {
 
         let lower = samples[lowerIndex]
         let upper = samples[upperIndex]
-        guard let lowerValue = lower.relativeNearness(
+        guard let lowerValue = lower.focusNearness(
             centerX: centerX,
-            centerY: centerY
-        ), let upperValue = upper.relativeNearness(
+            centerY: centerY,
+            radius: radius,
+            percentile: percentile
+        ), let upperValue = upper.focusNearness(
             centerX: centerX,
-            centerY: centerY
+            centerY: centerY,
+            radius: radius,
+            percentile: percentile
         ) else {
             return nil
         }
@@ -165,6 +197,20 @@ struct DepthTrackSample: Codable, Sendable {
     }
 
     func relativeNearness(centerX: Float, centerY: Float) -> Float? {
+        focusNearness(
+            centerX: centerX,
+            centerY: centerY,
+            radius: 0,
+            percentile: 0.5
+        )
+    }
+
+    func focusNearness(
+        centerX: Float,
+        centerY: Float,
+        radius: Int,
+        percentile: Float
+    ) -> Float? {
         guard gridWidth > 0, gridHeight > 0 else {
             return nil
         }
@@ -174,13 +220,44 @@ struct DepthTrackSample: Codable, Sendable {
 
         let x = Self.gridCoordinate(centerX, count: gridWidth)
         let y = Self.gridCoordinate(centerY, count: gridHeight)
-        let index = y * gridWidth + x
-        return Float(relativeNearnessGrid[index]) / 1000.0
+        let patchRadius = max(0, radius)
+        let minX = max(0, x - patchRadius)
+        let maxX = min(gridWidth - 1, x + patchRadius)
+        let minY = max(0, y - patchRadius)
+        let maxY = min(gridHeight - 1, y + patchRadius)
+        var values = [Float]()
+        values.reserveCapacity((maxX - minX + 1) * (maxY - minY + 1))
+        for row in minY...maxY {
+            for column in minX...maxX {
+                let index = row * gridWidth + column
+                values.append(Float(relativeNearnessGrid[index]) / 1000.0)
+            }
+        }
+        return Self.percentile(values, percentile: percentile)
     }
 
     private static func gridCoordinate(_ value: Float, count: Int) -> Int {
         let clamped = min(1.0, max(0.0, value))
         return Int(round(clamped * Float(max(0, count - 1))))
+    }
+
+    private static func percentile(_ values: [Float], percentile: Float)
+        -> Float?
+    {
+        guard !values.isEmpty else {
+            return nil
+        }
+        let sorted = values.sorted()
+        let clamped = min(1.0, max(0.0, percentile))
+        let position = clamped * Float(sorted.count - 1)
+        let lowerIndex = Int(floor(position))
+        let upperIndex = Int(ceil(position))
+        if lowerIndex == upperIndex {
+            return sorted[lowerIndex]
+        }
+        let fraction = position - Float(lowerIndex)
+        return sorted[lowerIndex] +
+            (sorted[upperIndex] - sorted[lowerIndex]) * fraction
     }
 }
 

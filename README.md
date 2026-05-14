@@ -239,22 +239,33 @@ multiplier for the automatic part only. The default scale is negative because
 near samples should usually push the right-eye image in the same direction as
 the existing negative manual offset correction.
 
-`Depth Focus` is the distance-oriented controller. It maps normalized nearness
-to an approximate metric distance using inverse-depth interpolation between
-`Near Z` and `Far Z`, then computes a target residual disparity from:
+`Disparity Ctrl` is the stereo-grounded focus controller. It maps normalized
+nearness to an expected viewport-center disparity, calibrated against the live
+stereo feature probe. It deliberately does not present the monocular depth
+model as a true metric distance. The current controller uses:
 
 ```text
-target_disparity_px =
-    IPD_m * (1 / Z_focus_m - 1 / Reference_Z_m) * eye_width_px / pi
+d_pred = slope * focus_nearness + bias
+d_focus = weighted_blend(observed_disparity_px, d_pred)
+d_target = clamp(
+    d_focus * stereo_retention,
+    -comfort_limit_px,
+    comfort_limit_px
+)
+comfort_limit_px = comfort_limit_deg * eye_width_px / 180
+disparity_controller_offset_px =
+    (d_focus - d_target) * correction_gain
 ```
 
-The live center feature probe estimates the current observed disparity, but it
-no longer has to drive the image to zero disparity. The controller applies only
-`(observed - target) * Focus Strength`, capped by `Max Residual` and smoothed in
-time. This lets the focused content keep a physically meaningful stereo offset
-instead of being flattened by full texture alignment. Test this mode with
-`Dynamic Depth` and direct `Feature Align` disabled first, then layer the older
-controls back in only if the comparison is useful.
+The live center feature probe estimates observed disparity, but the controller
+no longer drives the image to zero disparity. `Stereo Retention` chooses how
+much of the measured 3D offset should remain, `Comfort Limit` caps the residual
+disparity in visual degrees, `Depth Blend` controls how strongly the calibrated
+depth prediction participates, and `Near Percentile` samples a small depth-grid
+patch around the current viewport center so near foreground objects are not
+washed out by the local median. Test this mode with `Dynamic Depth` and direct
+`Feature Align` disabled first, then layer the older controls back in only if
+the comparison is useful.
 
 `Near Pullback` uses the same center-depth signal to move the SBS 180 projection
 sphere farther away when the viewed region is very near. `Pullback Start`
@@ -279,9 +290,9 @@ The preview app also exposes two runtime controls for subjective testing:
   Vision feature model. The runtime controller refines the match to a sub-pixel
   peak, keeps a short median history, holds the last reliable target when
   confidence drops, and velocity-limits the displayed offset so alignment moves
-  continuously instead of snapping between estimates. When `Depth Focus` is on,
-  the same probe is also used as an observed-disparity sensor even if direct
-  `Feature Align` correction is off.
+  continuously instead of snapping between estimates. When `Disparity Ctrl` is
+  on, the same probe is also used as an observed-disparity sensor even if
+  direct `Feature Align` correction is off.
 - `Crosshair`: draws per-eye crosshairs at the live viewport-center content UV.
   The right-eye marker is drawn after the current effective offset is applied,
   so manual trim, depth offset, and feature alignment can be inspected by
@@ -292,9 +303,9 @@ The preview app also exposes two runtime controls for subjective testing:
   around the origin instead of appearing as two separated outlines.
 - Immersive HUD: a top-of-view overlay that updates during playback with the
   effective VAC offset, manual trim, smoothed dynamic offset, smoothed
-  distance-focus offset, smoothed feature offset, observed and target disparity,
-  feature confidence, live viewport-center UV, center depth nearness, playback
-  time, depth scale, auto gain, and radius pullback.
+  disparity-controller offset, smoothed feature offset, observed, predicted,
+  target, and residual disparity, live viewport-center UV, center depth
+  nearness, playback time, and radius pullback.
 
 Generate the Xcode project and compile:
 
