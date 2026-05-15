@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eros test_01 Phase 0.5 Gradient NCC</title>
+<style>
+body {
+    color: #111827;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    margin: 32px;
+}
+.summary {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    margin: 24px 0;
+}
+.metric {
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 12px;
+}
+.metric strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+}
+.metric span {
+    font-size: 22px;
+}
+.chart {
+    margin: 24px 0;
+}
+.diagnostics {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    margin: 24px 0;
+}
+.roi-frame {
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 12px;
+}
+.roi-grid {
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.roi-cell {
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 11px;
+    min-height: 56px;
+    padding: 6px;
+}
+.roi-cell.rejected {
+    color: #6b7280;
+    text-decoration: line-through;
+}
+.roi-cell.boundary {
+    border-color: #dc2626;
+}
+svg {
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    max-width: 100%;
+}
+</style>
+</head>
+<body>
+<h1>Eros test_01 Phase 0.5 Gradient NCC</h1>
+<div class="summary"><div class="metric"><strong>Samples</strong><span>20</span></div><div class="metric"><strong>Duration</strong><span>95.09s</span></div><div class="metric"><strong>Avg confidence</strong><span>0.391</span></div><div class="metric"><strong>Avg peak margin</strong><span>0.093</span></div><div class="metric"><strong>Accepted weight</strong><span>0.796</span></div><div class="metric"><strong>Boundary ratio</strong><span>0.050</span></div><div class="metric"><strong>Disparity range</strong><span>-38.00 .. 308.00</span></div><div class="metric"><strong>Offset range</strong><span>-46.77 .. 0.00</span></div></div>
+<section class="chart">
+<h2>Measured disparity px</h2>
+<svg viewBox="0 0 900 220" role="img">
+<title>Measured disparity px</title>
+<line x1="64" y1="32" x2="64" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="184" x2="876" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="70.00" x2="876" y2="70.00" stroke="#e5e7eb" />
+<line x1="64" y1="108.00" x2="876" y2="108.00" stroke="#e5e7eb" />
+<line x1="64" y1="146.00" x2="876" y2="146.00" stroke="#e5e7eb" />
+
+<text x="8" y="38" font-size="12">335.68</text>
+<text x="8" y="184" font-size="12">-65.68</text>
+<text x="64" y="210" font-size="12">0.00s</text>
+<text x="876" y="210" font-size="12"
+    text-anchor="end">95.09s</text>
+
+<polyline fill="none" stroke="#2563eb" stroke-width="2.5"
+    points="64.00,159.13 106.74,113.30 149.47,159.13 192.21,156.48 234.95,142.08 277.68,47.03 320.42,108.00 363.16,140.57 405.89,123.15 448.63,126.94 491.37,137.54 534.11,112.92 576.84,173.52 619.58,173.52 662.32,173.52 705.05,59.15 747.79,42.48 790.53,93.61 833.26,79.60 876.00,173.52" />
+</svg>
+</section>
+<section class="chart">
+<h2>Target offset px</h2>
+<svg viewBox="0 0 900 220" role="img">
+<title>Target offset px</title>
+<line x1="64" y1="32" x2="64" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="184" x2="876" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="70.00" x2="876" y2="70.00" stroke="#e5e7eb" />
+<line x1="64" y1="108.00" x2="876" y2="108.00" stroke="#e5e7eb" />
+<line x1="64" y1="146.00" x2="876" y2="146.00" stroke="#e5e7eb" />
+
+<text x="8" y="38" font-size="12">65.68</text>
+<text x="8" y="184" font-size="12">-335.68</text>
+<text x="64" y="210" font-size="12">0.00s</text>
+<text x="876" y="210" font-size="12"
+    text-anchor="end">95.09s</text>
+
+<polyline fill="none" stroke="#dc2626" stroke-width="2.5"
+    points="64.00,56.87 106.74,102.70 149.47,56.87 192.21,59.52 234.95,73.92 277.68,168.97 320.42,108.00 363.16,75.43 405.89,92.85 448.63,89.06 491.37,78.46 534.11,103.08 576.84,42.48 619.58,42.48 662.32,42.48 705.05,156.85 747.79,173.52 790.53,122.39 833.26,136.40 876.00,42.48" />
+</svg>
+</section>
+<section class="chart">
+<h2>Smoothed offset px</h2>
+<svg viewBox="0 0 900 220" role="img">
+<title>Smoothed offset px</title>
+<line x1="64" y1="32" x2="64" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="184" x2="876" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="70.00" x2="876" y2="70.00" stroke="#e5e7eb" />
+<line x1="64" y1="108.00" x2="876" y2="108.00" stroke="#e5e7eb" />
+<line x1="64" y1="146.00" x2="876" y2="146.00" stroke="#e5e7eb" />
+
+<text x="8" y="38" font-size="12">3.74</text>
+<text x="8" y="184" font-size="12">-50.51</text>
+<text x="64" y="210" font-size="12">0.00s</text>
+<text x="876" y="210" font-size="12"
+    text-anchor="end">95.09s</text>
+
+<polyline fill="none" stroke="#16a34a" stroke-width="2.5"
+    points="64.00,42.48 106.74,42.48 149.47,42.48 192.21,44.98 234.95,62.74 277.68,62.74 320.42,105.56 363.16,116.92 405.89,127.54 448.63,151.81 491.37,156.04 534.11,173.52 576.84,155.52 619.58,125.46 662.32,99.58 705.05,99.58 747.79,99.58 790.53,127.73 833.26,160.74 876.00,128.14" />
+</svg>
+</section>
+<section class="chart">
+<h2>Confidence</h2>
+<svg viewBox="0 0 900 220" role="img">
+<title>Confidence</title>
+<line x1="64" y1="32" x2="64" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="184" x2="876" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="70.00" x2="876" y2="70.00" stroke="#e5e7eb" />
+<line x1="64" y1="108.00" x2="876" y2="108.00" stroke="#e5e7eb" />
+<line x1="64" y1="146.00" x2="876" y2="146.00" stroke="#e5e7eb" />
+
+<text x="8" y="38" font-size="12">1.00</text>
+<text x="8" y="184" font-size="12">0.00</text>
+<text x="64" y="210" font-size="12">0.00s</text>
+<text x="876" y="210" font-size="12"
+    text-anchor="end">95.09s</text>
+
+<polyline fill="none" stroke="#9333ea" stroke-width="2.5"
+    points="64.00,184.00 106.74,111.03 149.47,44.59 192.21,106.70 234.95,96.62 277.68,165.28 320.42,111.27 363.16,90.88 405.89,150.35 448.63,87.59 491.37,133.02 534.11,137.44 576.84,137.93 619.58,100.73 662.32,100.94 705.05,166.65 747.79,182.86 790.53,143.97 833.26,144.12 876.00,95.80" />
+</svg>
+</section>
+<section class="chart">
+<h2>Peak margin</h2>
+<svg viewBox="0 0 900 220" role="img">
+<title>Peak margin</title>
+<line x1="64" y1="32" x2="64" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="184" x2="876" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="70.00" x2="876" y2="70.00" stroke="#e5e7eb" />
+<line x1="64" y1="108.00" x2="876" y2="108.00" stroke="#e5e7eb" />
+<line x1="64" y1="146.00" x2="876" y2="146.00" stroke="#e5e7eb" />
+
+<text x="8" y="38" font-size="12">0.47</text>
+<text x="8" y="184" font-size="12">-0.03</text>
+<text x="64" y="210" font-size="12">0.00s</text>
+<text x="876" y="210" font-size="12"
+    text-anchor="end">95.09s</text>
+
+<polyline fill="none" stroke="#ea580c" stroke-width="2.5"
+    points="64.00,173.52 106.74,153.59 149.47,42.48 192.21,107.52 234.95,139.63 277.68,154.26 320.42,159.56 363.16,109.71 405.89,155.68 448.63,148.61 491.37,146.29 534.11,155.24 576.84,153.00 619.58,147.87 662.32,151.85 705.05,165.29 747.79,170.69 790.53,155.44 833.26,165.60 876.00,148.09" />
+</svg>
+</section>
+<section class="chart">
+<h2>Accepted weight ratio</h2>
+<svg viewBox="0 0 900 220" role="img">
+<title>Accepted weight ratio</title>
+<line x1="64" y1="32" x2="64" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="184" x2="876" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="70.00" x2="876" y2="70.00" stroke="#e5e7eb" />
+<line x1="64" y1="108.00" x2="876" y2="108.00" stroke="#e5e7eb" />
+<line x1="64" y1="146.00" x2="876" y2="146.00" stroke="#e5e7eb" />
+
+<text x="8" y="38" font-size="12">1.00</text>
+<text x="8" y="184" font-size="12">0.00</text>
+<text x="64" y="210" font-size="12">0.00s</text>
+<text x="876" y="210" font-size="12"
+    text-anchor="end">95.09s</text>
+
+<polyline fill="none" stroke="#0891b2" stroke-width="2.5"
+    points="64.00,184.00 106.74,39.74 149.47,32.00 192.21,50.82 234.95,32.00 277.68,123.15 320.42,32.00 363.16,32.00 405.89,39.74 448.63,32.00 491.37,32.00 534.11,32.00 576.84,39.74 619.58,39.74 662.32,39.74 705.05,130.89 747.79,168.53 790.53,93.25 833.26,47.47 876.00,39.74" />
+</svg>
+</section>
+<section class="chart">
+<h2>Boundary ratio</h2>
+<svg viewBox="0 0 900 220" role="img">
+<title>Boundary ratio</title>
+<line x1="64" y1="32" x2="64" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="184" x2="876" y2="184" stroke="#9ca3af" />
+<line x1="64" y1="70.00" x2="876" y2="70.00" stroke="#e5e7eb" />
+<line x1="64" y1="108.00" x2="876" y2="108.00" stroke="#e5e7eb" />
+<line x1="64" y1="146.00" x2="876" y2="146.00" stroke="#e5e7eb" />
+
+<text x="8" y="38" font-size="12">1.00</text>
+<text x="8" y="184" font-size="12">0.00</text>
+<text x="64" y="210" font-size="12">0.00s</text>
+<text x="876" y="210" font-size="12"
+    text-anchor="end">95.09s</text>
+
+<polyline fill="none" stroke="#be123c" stroke-width="2.5"
+    points="64.00,184.00 106.74,184.00 149.47,184.00 192.21,167.11 234.95,184.00 277.68,167.11 320.42,184.00 363.16,184.00 405.89,184.00 448.63,184.00 491.37,184.00 534.11,184.00 576.84,184.00 619.58,184.00 662.32,184.00 705.05,116.44 747.79,184.00 790.53,167.11 833.26,150.22 876.00,184.00" />
+</svg>
+</section>
+
+<section><h2>ROI Diagnostics</h2><div class="diagnostics"><div class="roi-frame"><strong>t=0.00s</strong><br>d=0.0px conf=0.000<br>accepted=0/9 boundary=0<div class="roi-grid"><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div><div class="roi-cell rejected" style="background: rgb(255, 245, 255);">d=0<br>cd=0<br>c=0.00<br>w=0.00<br>gradient<br>full 0:0</div></div></div><div class="roi-frame"><strong>t=5.00s</strong><br>d=121.0px conf=0.480<br>accepted=8/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(207, 197, 247);">d=121<br>cd=120<br>c=0.49<br>w=0.08<br>gradient<br>coarse 88:152</div><div class="roi-cell" style="background: rgb(237, 227, 252);">d=138<br>cd=140<br>c=0.18<br>w=0.08<br>gradient<br>coarse 108:172</div><div class="roi-cell" style="background: rgb(180, 170, 243);">d=99<br>cd=100<br>c=0.78<br>w=0.13<br>gradient<br>coarse 68:132</div><div class="roi-cell" style="background: rgb(196, 186, 245);">d=114<br>cd=116<br>c=0.62<br>w=0.25<br>gradient<br>coarse 84:148</div><div class="roi-cell" style="background: rgb(224, 214, 250);">d=138<br>cd=136<br>c=0.32<br>w=0.32<br>gradient<br>coarse 104:168</div><div class="roi-cell" style="background: rgb(186, 176, 244);">d=99<br>cd=100<br>c=0.72<br>w=0.30<br>gradient<br>coarse 68:132</div><div class="roi-cell" style="background: rgb(195, 185, 245);">d=113<br>cd=112<br>c=0.63<br>w=0.11<br>gradient<br>coarse 80:144</div><div class="roi-cell" style="background: rgb(180, 170, 243);">d=131<br>cd=132<br>c=0.79<br>w=0.32<br>gradient<br>coarse 100:164</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=98<br>cd=100<br>c=0.00<br>w=0.00<br>gradient<br>coarse 68:132</div></div></div><div class="roi-frame"><strong>t=10.01s</strong><br>d=0.0px conf=0.917<br>accepted=9/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(194, 184, 245);">d=-2<br>cd=0<br>c=0.64<br>w=0.11<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(167, 157, 241);">d=0<br>cd=0<br>c=0.92<br>w=0.38<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(163, 153, 240);">d=0<br>cd=0<br>c=0.97<br>w=0.16<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(170, 160, 241);">d=-2<br>cd=-4<br>c=0.89<br>w=0.37<br>gradient<br>coarse -36:28</div><div class="roi-cell" style="background: rgb(163, 153, 240);">d=0<br>cd=0<br>c=0.96<br>w=0.96<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(161, 151, 240);">d=0<br>cd=0<br>c=0.98<br>w=0.40<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(167, 157, 241);">d=-3<br>cd=-4<br>c=0.92<br>w=0.16<br>gradient<br>coarse -36:28</div><div class="roi-cell" style="background: rgb(170, 160, 241);">d=0<br>cd=0<br>c=0.89<br>w=0.36<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(170, 160, 241);">d=0<br>cd=0<br>c=0.89<br>w=0.15<br>gradient<br>coarse -32:32</div></div></div><div class="roi-frame"><strong>t=15.01s</strong><br>d=7.0px conf=0.509<br>accepted=8/9 boundary=1<div class="roi-grid"><div class="roi-cell" style="background: rgb(237, 227, 252);">d=284<br>cd=284<br>c=0.18<br>w=0.03<br>gradient<br>coarse 252:316</div><div class="roi-cell" style="background: rgb(173, 163, 242);">d=7<br>cd=8<br>c=0.85<br>w=0.35<br>gradient<br>coarse -24:40</div><div class="roi-cell" style="background: rgb(166, 156, 241);">d=7<br>cd=8<br>c=0.93<br>w=0.16<br>gradient<br>coarse -24:40</div><div class="roi-cell" style="background: rgb(248, 238, 253);">d=284<br>cd=284<br>c=0.07<br>w=0.03<br>gradient<br>coarse 252:316</div><div class="roi-cell" style="background: rgb(186, 176, 244);">d=7<br>cd=8<br>c=0.73<br>w=0.73<br>gradient<br>coarse -24:40</div><div class="roi-cell" style="background: rgb(180, 170, 243);">d=7<br>cd=8<br>c=0.79<br>w=0.32<br>gradient<br>coarse -24:40</div><div class="roi-cell" style="background: rgb(237, 227, 252);">d=291<br>cd=308<br>c=0.18<br>w=0.03<br>gradient<br>coarse 276:324</div><div class="roi-cell rejected boundary" style="background: rgb(198, 188, 246);">d=324<br>cd=300<br>c=0.60<br>w=0.00<br>gradient<br>coarse 268:324</div><div class="roi-cell" style="background: rgb(232, 222, 251);">d=46<br>cd=44<br>c=0.23<br>w=0.04<br>gradient<br>coarse 12:76</div></div></div><div class="roi-frame"><strong>t=20.02s</strong><br>d=45.0px conf=0.575<br>accepted=9/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(192, 182, 245);">d=-2<br>cd=0<br>c=0.66<br>w=0.11<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(187, 177, 244);">d=-304<br>cd=-304<br>c=0.71<br>w=0.29<br>gradient<br>coarse -324:-272</div><div class="roi-cell" style="background: rgb(187, 177, 244);">d=42<br>cd=44<br>c=0.72<br>w=0.12<br>gradient<br>coarse 12:76</div><div class="roi-cell" style="background: rgb(192, 182, 245);">d=55<br>cd=56<br>c=0.66<br>w=0.27<br>gradient<br>coarse 24:88</div><div class="roi-cell" style="background: rgb(234, 224, 251);">d=56<br>cd=56<br>c=0.22<br>w=0.22<br>gradient<br>coarse 24:88</div><div class="roi-cell" style="background: rgb(176, 166, 242);">d=45<br>cd=44<br>c=0.82<br>w=0.34<br>gradient<br>coarse 12:76</div><div class="roi-cell" style="background: rgb(193, 183, 245);">d=56<br>cd=56<br>c=0.65<br>w=0.11<br>gradient<br>coarse 24:88</div><div class="roi-cell" style="background: rgb(182, 172, 243);">d=56<br>cd=56<br>c=0.76<br>w=0.31<br>gradient<br>coarse 24:88</div><div class="roi-cell" style="background: rgb(178, 168, 242);">d=45<br>cd=44<br>c=0.81<br>w=0.14<br>gradient<br>coarse 12:76</div></div></div><div class="roi-frame"><strong>t=25.02s</strong><br>d=296.0px conf=0.123<br>accepted=5/9 boundary=1<div class="roi-grid"><div class="roi-cell" style="background: rgb(173, 163, 242);">d=294<br>cd=288<br>c=0.85<br>w=0.14<br>gradient<br>coarse 256:320</div><div class="roi-cell rejected" style="background: rgb(250, 240, 254);">d=293<br>cd=296<br>c=0.04<br>w=0.00<br>gradient<br>coarse 264:324</div><div class="roi-cell" style="background: rgb(248, 238, 253);">d=237<br>cd=232<br>c=0.07<br>w=0.01<br>gradient<br>coarse 200:264</div><div class="roi-cell" style="background: rgb(247, 237, 253);">d=-294<br>cd=-296<br>c=0.08<br>w=0.03<br>gradient<br>coarse -324:-264</div><div class="roi-cell rejected boundary" style="background: rgb(245, 235, 253);">d=312<br>cd=312<br>c=0.10<br>w=0.00<br>gradient<br>coarse 280:324</div><div class="roi-cell rejected" style="background: rgb(251, 241, 254);">d=231<br>cd=232<br>c=0.03<br>w=0.00<br>gradient<br>coarse 200:264</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=251<br>cd=256<br>c=0.00<br>w=0.00<br>gradient<br>coarse 224:288</div><div class="roi-cell" style="background: rgb(213, 203, 248);">d=296<br>cd=296<br>c=0.44<br>w=0.18<br>gradient<br>coarse 264:324</div><div class="roi-cell" style="background: rgb(233, 223, 251);">d=308<br>cd=308<br>c=0.23<br>w=0.04<br>gradient<br>coarse 276:324</div></div></div><div class="roi-frame"><strong>t=30.03s</strong><br>d=135.0px conf=0.478<br>accepted=9/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(236, 226, 252);">d=116<br>cd=116<br>c=0.19<br>w=0.03<br>gradient<br>coarse 84:148</div><div class="roi-cell" style="background: rgb(237, 227, 252);">d=154<br>cd=156<br>c=0.18<br>w=0.08<br>gradient<br>coarse 124:188</div><div class="roi-cell" style="background: rgb(190, 180, 244);">d=117<br>cd=116<br>c=0.68<br>w=0.11<br>gradient<br>coarse 84:148</div><div class="roi-cell" style="background: rgb(229, 219, 251);">d=145<br>cd=144<br>c=0.26<br>w=0.11<br>gradient<br>coarse 112:176</div><div class="roi-cell" style="background: rgb(185, 175, 244);">d=135<br>cd=136<br>c=0.73<br>w=0.73<br>gradient<br>coarse 104:168</div><div class="roi-cell" style="background: rgb(225, 215, 250);">d=135<br>cd=136<br>c=0.31<br>w=0.13<br>gradient<br>coarse 104:168</div><div class="roi-cell" style="background: rgb(238, 228, 252);">d=144<br>cd=144<br>c=0.17<br>w=0.03<br>gradient<br>coarse 112:176</div><div class="roi-cell" style="background: rgb(183, 173, 243);">d=134<br>cd=136<br>c=0.75<br>w=0.31<br>gradient<br>coarse 104:168</div><div class="roi-cell" style="background: rgb(220, 210, 249);">d=135<br>cd=136<br>c=0.37<br>w=0.06<br>gradient<br>coarse 104:168</div></div></div><div class="roi-frame"><strong>t=35.03s</strong><br>d=49.0px conf=0.613<br>accepted=9/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(219, 209, 249);">d=39<br>cd=40<br>c=0.37<br>w=0.06<br>gradient<br>coarse 8:72</div><div class="roi-cell" style="background: rgb(169, 159, 241);">d=1<br>cd=0<br>c=0.90<br>w=0.37<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(163, 153, 240);">d=1<br>cd=0<br>c=0.97<br>w=0.16<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(232, 222, 251);">d=49<br>cd=48<br>c=0.24<br>w=0.10<br>gradient<br>coarse 16:80</div><div class="roi-cell" style="background: rgb(192, 182, 245);">d=61<br>cd=60<br>c=0.65<br>w=0.65<br>gradient<br>coarse 28:92</div><div class="roi-cell" style="background: rgb(177, 167, 242);">d=1<br>cd=0<br>c=0.82<br>w=0.34<br>gradient<br>coarse -32:32</div><div class="roi-cell" style="background: rgb(220, 210, 249);">d=62<br>cd=60<br>c=0.36<br>w=0.06<br>gradient<br>coarse 28:92</div><div class="roi-cell" style="background: rgb(192, 182, 245);">d=61<br>cd=60<br>c=0.65<br>w=0.27<br>gradient<br>coarse 28:92</div><div class="roi-cell" style="background: rgb(243, 233, 253);">d=286<br>cd=284<br>c=0.12<br>w=0.02<br>gradient<br>coarse 252:316</div></div></div><div class="roi-frame"><strong>t=40.04s</strong><br>d=95.0px conf=0.221<br>accepted=8/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(248, 238, 253);">d=100<br>cd=100<br>c=0.07<br>w=0.01<br>gradient<br>coarse 68:132</div><div class="roi-cell" style="background: rgb(246, 236, 253);">d=127<br>cd=128<br>c=0.09<br>w=0.04<br>gradient<br>coarse 96:160</div><div class="roi-cell" style="background: rgb(182, 172, 243);">d=95<br>cd=96<br>c=0.76<br>w=0.13<br>gradient<br>coarse 64:128</div><div class="roi-cell" style="background: rgb(239, 229, 252);">d=92<br>cd=92<br>c=0.16<br>w=0.07<br>gradient<br>coarse 60:124</div><div class="roi-cell" style="background: rgb(237, 227, 252);">d=126<br>cd=128<br>c=0.19<br>w=0.19<br>gradient<br>coarse 96:160</div><div class="roi-cell" style="background: rgb(195, 185, 245);">d=95<br>cd=92<br>c=0.63<br>w=0.26<br>gradient<br>coarse 60:124</div><div class="roi-cell" style="background: rgb(244, 234, 253);">d=82<br>cd=80<br>c=0.11<br>w=0.02<br>gradient<br>coarse 48:112</div><div class="roi-cell" style="background: rgb(248, 238, 254);">d=123<br>cd=120<br>c=0.06<br>w=0.03<br>gradient<br>coarse 88:152</div><div class="roi-cell rejected" style="background: rgb(250, 240, 254);">d=112<br>cd=112<br>c=0.04<br>w=0.00<br>gradient<br>coarse 80:144</div></div></div><div class="roi-frame"><strong>t=45.04s</strong><br>d=85.0px conf=0.634<br>accepted=9/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(197, 187, 245);">d=85<br>cd=84<br>c=0.60<br>w=0.10<br>gradient<br>coarse 52:116</div><div class="roi-cell" style="background: rgb(189, 179, 244);">d=85<br>cd=84<br>c=0.69<br>w=0.29<br>gradient<br>coarse 52:116</div><div class="roi-cell" style="background: rgb(180, 170, 243);">d=71<br>cd=72<br>c=0.78<br>w=0.13<br>gradient<br>coarse 40:104</div><div class="roi-cell" style="background: rgb(195, 185, 245);">d=-3<br>cd=-4<br>c=0.63<br>w=0.26<br>gradient<br>coarse -36:28</div><div class="roi-cell" style="background: rgb(207, 197, 247);">d=85<br>cd=100<br>c=0.50<br>w=0.50<br>gradient<br>coarse 68:132</div><div class="roi-cell" style="background: rgb(183, 173, 243);">d=70<br>cd=72<br>c=0.76<br>w=0.31<br>gradient<br>coarse 40:104</div><div class="roi-cell" style="background: rgb(193, 183, 245);">d=70<br>cd=72<br>c=0.64<br>w=0.11<br>gradient<br>coarse 40:104</div><div class="roi-cell" style="background: rgb(188, 178, 244);">d=85<br>cd=84<br>c=0.70<br>w=0.29<br>gradient<br>coarse 52:116</div><div class="roi-cell" style="background: rgb(184, 174, 243);">d=69<br>cd=68<br>c=0.74<br>w=0.13<br>gradient<br>coarse 36:100</div></div></div><div class="roi-frame"><strong>t=50.05s</strong><br>d=57.0px conf=0.335<br>accepted=9/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(227, 217, 250);">d=57<br>cd=56<br>c=0.29<br>w=0.05<br>gradient<br>coarse 24:88</div><div class="roi-cell" style="background: rgb(211, 201, 248);">d=56<br>cd=56<br>c=0.46<br>w=0.19<br>gradient<br>coarse 24:88</div><div class="roi-cell" style="background: rgb(169, 159, 241);">d=3<br>cd=4<br>c=0.90<br>w=0.15<br>gradient<br>coarse -28:36</div><div class="roi-cell" style="background: rgb(245, 235, 253);">d=59<br>cd=60<br>c=0.10<br>w=0.04<br>gradient<br>coarse 28:92</div><div class="roi-cell" style="background: rgb(228, 218, 250);">d=57<br>cd=56<br>c=0.28<br>w=0.28<br>gradient<br>coarse 24:88</div><div class="roi-cell" style="background: rgb(222, 212, 249);">d=58<br>cd=60<br>c=0.34<br>w=0.14<br>gradient<br>coarse 28:92</div><div class="roi-cell" style="background: rgb(185, 175, 244);">d=64<br>cd=64<br>c=0.73<br>w=0.12<br>gradient<br>coarse 32:96</div><div class="roi-cell" style="background: rgb(224, 214, 250);">d=72<br>cd=72<br>c=0.33<br>w=0.13<br>gradient<br>coarse 40:104</div><div class="roi-cell" style="background: rgb(248, 238, 253);">d=54<br>cd=56<br>c=0.07<br>w=0.01<br>gradient<br>coarse 24:88</div></div></div><div class="roi-frame"><strong>t=55.05s</strong><br>d=122.0px conf=0.306<br>accepted=9/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(236, 226, 252);">d=107<br>cd=104<br>c=0.19<br>w=0.03<br>gradient<br>coarse 72:136</div><div class="roi-cell" style="background: rgb(218, 208, 249);">d=142<br>cd=144<br>c=0.39<br>w=0.16<br>gradient<br>coarse 112:176</div><div class="roi-cell" style="background: rgb(190, 180, 244);">d=101<br>cd=100<br>c=0.68<br>w=0.11<br>gradient<br>coarse 68:132</div><div class="roi-cell" style="background: rgb(239, 229, 252);">d=104<br>cd=104<br>c=0.16<br>w=0.07<br>gradient<br>coarse 72:136</div><div class="roi-cell" style="background: rgb(243, 233, 253);">d=138<br>cd=140<br>c=0.12<br>w=0.12<br>gradient<br>coarse 108:172</div><div class="roi-cell" style="background: rgb(185, 175, 244);">d=122<br>cd=124<br>c=0.73<br>w=0.30<br>gradient<br>coarse 92:156</div><div class="roi-cell" style="background: rgb(219, 209, 249);">d=97<br>cd=96<br>c=0.37<br>w=0.06<br>gradient<br>coarse 64:128</div><div class="roi-cell" style="background: rgb(248, 238, 253);">d=138<br>cd=136<br>c=0.07<br>w=0.03<br>gradient<br>coarse 104:168</div><div class="roi-cell" style="background: rgb(183, 173, 243);">d=122<br>cd=120<br>c=0.75<br>w=0.13<br>gradient<br>coarse 88:152</div></div></div><div class="roi-frame"><strong>t=60.06s</strong><br>d=-38.0px conf=0.303<br>accepted=8/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(223, 213, 250);">d=-43<br>cd=-44<br>c=0.33<br>w=0.06<br>gradient<br>coarse -76:-12</div><div class="roi-cell" style="background: rgb(217, 207, 249);">d=-38<br>cd=-40<br>c=0.40<br>w=0.16<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(223, 213, 249);">d=-39<br>cd=-40<br>c=0.33<br>w=0.06<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(226, 216, 250);">d=-37<br>cd=-36<br>c=0.30<br>w=0.12<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(227, 217, 250);">d=-38<br>cd=-36<br>c=0.29<br>w=0.29<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(233, 223, 251);">d=-39<br>cd=-40<br>c=0.23<br>w=0.09<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(220, 210, 249);">d=-27<br>cd=-28<br>c=0.36<br>w=0.06<br>gradient<br>coarse -60:4</div><div class="roi-cell" style="background: rgb(218, 208, 249);">d=-27<br>cd=-28<br>c=0.38<br>w=0.16<br>gradient<br>coarse -60:4</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=-204<br>cd=-196<br>c=0.01<br>w=0.00<br>gradient<br>coarse -228:-164</div></div></div><div class="roi-frame"><strong>t=65.06s</strong><br>d=-38.0px conf=0.548<br>accepted=8/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(181, 171, 243);">d=-43<br>cd=-44<br>c=0.77<br>w=0.13<br>gradient<br>coarse -76:-12</div><div class="roi-cell" style="background: rgb(178, 168, 242);">d=-38<br>cd=-40<br>c=0.80<br>w=0.33<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(180, 170, 243);">d=-39<br>cd=-40<br>c=0.78<br>w=0.13<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(188, 178, 244);">d=-37<br>cd=-36<br>c=0.70<br>w=0.29<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(219, 209, 249);">d=-38<br>cd=-36<br>c=0.37<br>w=0.37<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(209, 199, 247);">d=-39<br>cd=-40<br>c=0.48<br>w=0.20<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(190, 180, 244);">d=-27<br>cd=-28<br>c=0.68<br>w=0.11<br>gradient<br>coarse -60:4</div><div class="roi-cell" style="background: rgb(195, 185, 245);">d=-27<br>cd=-28<br>c=0.62<br>w=0.26<br>gradient<br>coarse -60:4</div><div class="roi-cell rejected" style="background: rgb(253, 243, 254);">d=-175<br>cd=-192<br>c=0.02<br>w=0.00<br>gradient<br>coarse -224:-160</div></div></div><div class="roi-frame"><strong>t=70.07s</strong><br>d=-38.0px conf=0.546<br>accepted=8/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(182, 172, 243);">d=-43<br>cd=-44<br>c=0.76<br>w=0.13<br>gradient<br>coarse -76:-12</div><div class="roi-cell" style="background: rgb(178, 168, 242);">d=-38<br>cd=-40<br>c=0.80<br>w=0.33<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(180, 170, 243);">d=-39<br>cd=-40<br>c=0.78<br>w=0.13<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(189, 179, 244);">d=-37<br>cd=-36<br>c=0.69<br>w=0.29<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(205, 195, 247);">d=-38<br>cd=-36<br>c=0.53<br>w=0.53<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(204, 194, 247);">d=-39<br>cd=-40<br>c=0.53<br>w=0.22<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(211, 201, 248);">d=-27<br>cd=-36<br>c=0.46<br>w=0.08<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(227, 217, 250);">d=-27<br>cd=-36<br>c=0.29<br>w=0.12<br>gradient<br>coarse -68:-4</div><div class="roi-cell rejected" style="background: rgb(252, 242, 254);">d=-173<br>cd=-192<br>c=0.02<br>w=0.00<br>gradient<br>coarse -224:-160</div></div></div><div class="roi-frame"><strong>t=75.07s</strong><br>d=264.0px conf=0.114<br>accepted=4/9 boundary=4<div class="roi-grid"><div class="roi-cell rejected boundary" style="background: rgb(228, 218, 250);">d=322<br>cd=312<br>c=0.28<br>w=0.00<br>gradient<br>coarse 280:324</div><div class="roi-cell" style="background: rgb(234, 224, 251);">d=228<br>cd=232<br>c=0.21<br>w=0.09<br>gradient<br>coarse 200:264</div><div class="roi-cell" style="background: rgb(226, 216, 250);">d=-39<br>cd=-40<br>c=0.30<br>w=0.05<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(221, 211, 249);">d=264<br>cd=264<br>c=0.36<br>w=0.15<br>gradient<br>coarse 232:296</div><div class="roi-cell rejected" style="background: rgb(252, 242, 254);">d=262<br>cd=260<br>c=0.03<br>w=0.00<br>gradient<br>coarse 228:292</div><div class="roi-cell rejected boundary" style="background: rgb(224, 214, 250);">d=-320<br>cd=-312<br>c=0.33<br>w=0.00<br>gradient<br>coarse -324:-280</div><div class="roi-cell" style="background: rgb(202, 192, 246);">d=264<br>cd=264<br>c=0.55<br>w=0.09<br>gradient<br>coarse 232:296</div><div class="roi-cell rejected boundary" style="background: rgb(246, 236, 253);">d=-324<br>cd=-312<br>c=0.09<br>w=0.00<br>gradient<br>coarse -324:-280</div><div class="roi-cell rejected boundary" style="background: rgb(221, 211, 249);">d=-320<br>cd=-312<br>c=0.35<br>w=0.00<br>gradient<br>coarse -324:-280</div></div></div><div class="roi-frame"><strong>t=80.08s</strong><br>d=308.0px conf=0.008<br>accepted=2/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(246, 236, 253);">d=308<br>cd=308<br>c=0.09<br>w=0.02<br>gradient<br>coarse 276:324</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=220<br>cd=220<br>c=0.00<br>w=0.00<br>gradient<br>coarse 188:252</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=297<br>cd=296<br>c=0.01<br>w=0.00<br>gradient<br>coarse 264:324</div><div class="roi-cell rejected" style="background: rgb(251, 241, 254);">d=-293<br>cd=-292<br>c=0.03<br>w=0.00<br>gradient<br>coarse -324:-260</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=64<br>cd=64<br>c=0.00<br>w=0.00<br>gradient<br>coarse 32:96</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=-157<br>cd=-156<br>c=0.01<br>w=0.00<br>gradient<br>coarse -188:-124</div><div class="roi-cell" style="background: rgb(249, 239, 254);">d=71<br>cd=72<br>c=0.05<br>w=0.01<br>gradient<br>coarse 40:104</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=126<br>cd=124<br>c=0.01<br>w=0.00<br>gradient<br>coarse 92:156</div><div class="roi-cell rejected" style="background: rgb(254, 244, 254);">d=-50<br>cd=-48<br>c=0.01<br>w=0.00<br>gradient<br>coarse -80:-16</div></div></div><div class="roi-frame"><strong>t=85.08s</strong><br>d=173.0px conf=0.263<br>accepted=6/9 boundary=1<div class="roi-grid"><div class="roi-cell rejected" style="background: rgb(252, 242, 254);">d=215<br>cd=216<br>c=0.02<br>w=0.00<br>gradient<br>coarse 184:248</div><div class="roi-cell" style="background: rgb(218, 208, 249);">d=173<br>cd=172<br>c=0.39<br>w=0.16<br>gradient<br>coarse 140:204</div><div class="roi-cell" style="background: rgb(193, 183, 245);">d=151<br>cd=152<br>c=0.65<br>w=0.11<br>gradient<br>coarse 120:184</div><div class="roi-cell" style="background: rgb(249, 239, 254);">d=204<br>cd=204<br>c=0.06<br>w=0.02<br>gradient<br>coarse 172:236</div><div class="roi-cell rejected boundary" style="background: rgb(216, 206, 248);">d=312<br>cd=312<br>c=0.40<br>w=0.00<br>gradient<br>coarse 280:324</div><div class="roi-cell" style="background: rgb(196, 186, 245);">d=151<br>cd=152<br>c=0.62<br>w=0.25<br>gradient<br>coarse 120:184</div><div class="roi-cell rejected" style="background: rgb(252, 242, 254);">d=163<br>cd=164<br>c=0.03<br>w=0.00<br>gradient<br>coarse 132:196</div><div class="roi-cell" style="background: rgb(193, 183, 245);">d=174<br>cd=172<br>c=0.65<br>w=0.27<br>gradient<br>coarse 140:204</div><div class="roi-cell" style="background: rgb(220, 210, 249);">d=173<br>cd=172<br>c=0.36<br>w=0.06<br>gradient<br>coarse 140:204</div></div></div><div class="roi-frame"><strong>t=90.09s</strong><br>d=210.0px conf=0.262<br>accepted=7/9 boundary=2<div class="roi-grid"><div class="roi-cell rejected boundary" style="background: rgb(228, 218, 250);">d=312<br>cd=312<br>c=0.28<br>w=0.00<br>gradient<br>coarse 280:324</div><div class="roi-cell" style="background: rgb(233, 223, 251);">d=186<br>cd=184<br>c=0.22<br>w=0.09<br>gradient<br>coarse 152:216</div><div class="roi-cell" style="background: rgb(226, 216, 250);">d=305<br>cd=304<br>c=0.30<br>w=0.05<br>gradient<br>coarse 272:324</div><div class="roi-cell" style="background: rgb(240, 230, 252);">d=309<br>cd=308<br>c=0.15<br>w=0.06<br>gradient<br>coarse 276:324</div><div class="roi-cell" style="background: rgb(217, 207, 249);">d=210<br>cd=208<br>c=0.39<br>w=0.39<br>gradient<br>coarse 176:240</div><div class="roi-cell" style="background: rgb(216, 206, 248);">d=156<br>cd=156<br>c=0.41<br>w=0.17<br>gradient<br>coarse 124:188</div><div class="roi-cell rejected boundary" style="background: rgb(215, 205, 248);">d=-315<br>cd=-312<br>c=0.41<br>w=0.00<br>gradient<br>coarse -324:-280</div><div class="roi-cell" style="background: rgb(236, 226, 252);">d=177<br>cd=176<br>c=0.19<br>w=0.08<br>gradient<br>coarse 144:208</div><div class="roi-cell" style="background: rgb(239, 229, 252);">d=173<br>cd=172<br>c=0.16<br>w=0.03<br>gradient<br>coarse 140:204</div></div></div><div class="roi-frame"><strong>t=95.09s</strong><br>d=-38.0px conf=0.580<br>accepted=8/9 boundary=0<div class="roi-grid"><div class="roi-cell" style="background: rgb(181, 171, 243);">d=-43<br>cd=-44<br>c=0.77<br>w=0.13<br>gradient<br>coarse -76:-12</div><div class="roi-cell" style="background: rgb(178, 168, 242);">d=-38<br>cd=-40<br>c=0.80<br>w=0.33<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(180, 170, 243);">d=-39<br>cd=-40<br>c=0.78<br>w=0.13<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(188, 178, 244);">d=-37<br>cd=-36<br>c=0.70<br>w=0.29<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(210, 200, 247);">d=-38<br>cd=-36<br>c=0.47<br>w=0.47<br>gradient<br>coarse -68:-4</div><div class="roi-cell" style="background: rgb(208, 198, 247);">d=-39<br>cd=-40<br>c=0.49<br>w=0.20<br>gradient<br>coarse -72:-8</div><div class="roi-cell" style="background: rgb(189, 179, 244);">d=-27<br>cd=-28<br>c=0.69<br>w=0.12<br>gradient<br>coarse -60:4</div><div class="roi-cell" style="background: rgb(195, 185, 245);">d=-27<br>cd=-28<br>c=0.63<br>w=0.26<br>gradient<br>coarse -60:4</div><div class="roi-cell rejected" style="background: rgb(253, 243, 254);">d=-175<br>cd=-192<br>c=0.01<br>w=0.00<br>gradient<br>coarse -224:-160</div></div></div></div></section>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Eros MV-HEVC Vision Pro Test</title>
+    <style>
+        body {
+            margin: 32px;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #111;
+            color: #f6f6f6;
+        }
+
+        main {
+            max-width: 960px;
+            margin: 0 auto;
+        }
+
+        video {
+            display: block;
+            width: 100%;
+            max-height: 70vh;
+            background: #000;
+            border-radius: 8px;
+        }
+
+        nav {
+            display: flex;
+            gap: 12px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        a {
+            color: #111;
+            background: #f6f6f6;
+            border-radius: 8px;
+            padding: 10px 14px;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        p {
+            color: #bbb;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Eros MV-HEVC Vision Pro Test</h1>
+        <video controls autoplay loop playsinline>
+            <source src="test_01_mvhevc_spatial_1s.mov" type="video/quicktime">
+        </video>
+        <nav>
+            <a href="test_01_mvhevc_spatial_1s_m002.mov">Disparity -2%</a>
+            <a href="test_01_mvhevc_spatial_1s.mov">Disparity 0%</a>
+            <a href="test_01_mvhevc_spatial_1s_p002.mov">Disparity +2%</a>
+        </nav>
+        <p>
+            If Safari plays this as a flat video, use the native app path after
+            signing is configured to test true visionOS spatial presentation.
+        </p>
+    </main>
+</body>
+</html>
